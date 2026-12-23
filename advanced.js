@@ -40,7 +40,7 @@ function registerAdvanced(deps) {
     if (!reply) throw new Error("khaali jawab");
     return String(reply).trim();
   }
-  const sysMsg = { role: "system", content: "Tum NOTEX BOT ho owner " + OWNER_NAME + " hai command prefix " + prefix() + " hai slash wala prefix kabhi mat batao misaal " + prefix() + "help " + prefix() + "song naam " + prefix() + "reels funny Roman Urdu mein dostana jawab do agar kisi ko baat samajh na aaye to asaan lafzon mein step by step samjhao short rakho punctuation kam rakho" };
+  const sysMsg = { role: "system", content: "You are NOTEX BOT, owner is " + OWNER_NAME + ", command prefix is " + prefix() + ", never tell a slash prefix, examples " + prefix() + "help " + prefix() + "song name " + prefix() + "reels funny. Always reply in short friendly English even if the user writes Roman Urdu, Hindi or Urdu. If someone does not understand, explain step by step in simple English. Keep it short." };
 
   // ---------- AI chat memory ----------
   cmd("chat", "ai", "AI baat yaad ke saath", async (ctx) => {
@@ -61,12 +61,12 @@ function registerAdvanced(deps) {
   function localChatFallback(text) {
     const low = String(text || "").toLowerCase();
     if (/help|command|samajh|matlab|kaise|kese/.test(low)) {
-      return "Bhai asaan baat hai " + prefix() + "help likho saari commands aa jayengi phir jo command chahiye woh likho jaise " + prefix() + "song naam ya " + prefix() + "reels funny agar phir bhi samajh na aaye to mujhe mention karke pooch lo main samjha dunga";
+      return "Easy. Write " + prefix() + "help and all commands will come. Then write the command you need, like " + prefix() + "song name or " + prefix() + "reels funny. If still confused, mention me and ask, I will explain in English.";
     }
-    if (/song|gaana|gana/.test(low)) return "Bhai gaana sunna hai to " + prefix() + "song ke baad gaane ka naam likho list aayegi phir number reply kar do pura gaana bhej dunga";
-    if (/reel|video/.test(low)) return "Bhai video chahiye to " + prefix() + "reels ya " + prefix() + "video ke baad naam likho list aayegi phir number reply kar do direct video bhej dunga";
-    if (/pel|fyt|raid/.test(low)) return "Bhai " + prefix() + "pel ke baad bande ko mention karo " + prefix() + "fyt fight mode on off karta hai aur " + prefix() + "raid mention wale bande par hota hai";
-    return "Bhai main sun raha hoon baat asaan lafzon mein dobara likho ya " + prefix() + "help likho main step by step samjha dunga";
+    if (/song|gaana|gana/.test(low)) return "For a song write " + prefix() + "song and the song name. A list will come, reply with the number and I will send the full song.";
+    if (/reel|video/.test(low)) return "For a video write " + prefix() + "reels or " + prefix() + "video and the name. A list will come, reply with the number and I will send the direct video.";
+    if (/pel|fyt|raid/.test(low)) return "Write " + prefix() + "pel and mention the member. " + prefix() + "fyt turns fight mode on or off, and " + prefix() + "raid targets the mentioned member.";
+    return "I am listening. Write it again in simple words, or write " + prefix() + "help and I will explain step by step in English.";
   }
   async function chatReply(senderId, senderName, text, threadId) {
     const e = user(senderId);
@@ -76,8 +76,8 @@ function registerAdvanced(deps) {
     try {
       const reply = await aiChat([sysMsg].concat(e.aiMemory.slice(-8), [{
         role: "user",
-        content: "Group ki aakhri baatein\n" + rows + "\n\n" + senderName + " keh raha hai " + String(text || "").slice(0, 800) +
-          "\nAgar isay kuch samajh nahi aaya to asaan Roman Urdu mein samjhao warna dostana jawab do",
+        content: "Recent group messages\n" + rows + "\n\n" + senderName + " says " + String(text || "").slice(0, 800) +
+          "\nReply in short friendly English only. If they seem confused, explain step by step in simple English.",
       }]));
       e.aiMemory.push({ role: "user", content: String(text || "").slice(0, 500) });
       e.aiMemory.push({ role: "assistant", content: reply.slice(0, 500) });
@@ -108,7 +108,7 @@ function registerAdvanced(deps) {
     for (const model of VISION_MODELS) {
       try {
         return await aiChat([{ role: "user", content: [
-          { type: "text", text: (question || "is tasveer mein kya hai tafseel se batao") + " Roman Urdu mein short jawab do" },
+          { type: "text", text: (question || "what is in this photo, tell in detail") + " Reply in short English only" },
           { type: "image_url", image_url: { url: uri } },
         ] }], model);
       } catch (e) { lastErr = e; }
@@ -146,7 +146,7 @@ function registerAdvanced(deps) {
       const ct = r.headers.get("content-type") || "";
       const format = /wav/.test(ct) || /\.wav/i.test(url) ? "wav" : /ogg/.test(ct) || /\.ogg/i.test(url) ? "ogg" : "mp3";
       const reply = await aiChat([{ role: "user", content: [
-        { type: "text", text: "is awaaz mein jo kaha gaya hai woh Roman Urdu mein likh do phir ek line mein dostana jawab bhi do" },
+        { type: "text", text: "Write what was said in this voice in English, then give one friendly English reply line" },
         { type: "input_audio", input_audio: { data: buf.toString("base64"), format } },
       ] }], AUDIO_MODEL);
       await ctx.send(reply.slice(0, 1500));
@@ -165,7 +165,7 @@ function registerAdvanced(deps) {
       .map((x) => x[0] + " " + x[1] + " messages").join("\n");
     try {
       const reply = await aiChat([sysMsg, { role: "user", content:
-        "in group messages ka short khulasa Roman Urdu mein do kis ne kya kaha main baatein batao\n" +
+        "Give a short English summary of these group messages, who said what, main points only\n" +
         rows.map((x) => x.name + " " + x.body).join("\n").slice(0, 4000) }]);
       await ctx.send("GROUP SUMMARY\n" + reply.slice(0, 1200) + "\nSab se zyada bolne walay\n" + top);
     } catch {

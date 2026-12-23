@@ -17,7 +17,7 @@ function detectLang(text) {
   for (const w of romanMarkers) if (low.includes(w)) rom += 1;
   if (pun > rom && pun >= 2) return "punjabi";
   if (rom > 0) return "roman";
-  return "punjabi"; // default purana andaaz
+  return "roman"; // default Roman Urdu bari galian
 }
 function isAbuseText(text) {
   const s = String(text || "");
@@ -72,8 +72,10 @@ function urduPelText(gender) {
 
 // ---------- Roman Urdu generator ----------
 const romanGen = {
-  titleM: ["kanjri ke bache","gashti ke puttar","phuddi ke dhakkan","lun faqeer harami","gandu badmash","chutiye badzubaan","randi ke jame","kutti ke pille","suar ke bache","beghairat badmash","namard nikamme","tharki badnaseeb","makkar fitne","zaleel badbakht","haram khor dalal","bhosdi ke keede","gutter ke raje","phattu badshah","jahil gawar","lanat ke mare","chindi chor badmash","naale ke keede","khali khopdi wale","munh phat badzubaan","peeth peeche bhonkne wale","hasad ke mare","jhoot ke badshah","fitna phailane wale","namak haram badbakht","auqaat se bahar wale","bakwas ke thekedar","manhoos shakl wale","gandi soch wale","besharam behaya","dogle saanp","girgit ki aulaad"],
-  titleF: ["kanjri ki bachi","gashti ki dhi","phuddi ki dhakkani","chut faqeer harami","gandu badmashni","chutiye badzubaani","randi ki jami","kutti ki pilli","suarni ki bachi","beghairat badmashni","nikammi badnaseeb","tharki badbakht","makkar fitni","zaleel badrooh","haram khor dalali","bhosdi ki keedi","gutter ki rani","phattu badshahni","jahil gawarni","lanat ki mari","chindi chor badmashni","naale ki keedi","khali khopdi wali","munh phat badzubaani","peeth peeche bhonkne wali","hasad ki mari","jhoot ki rani","fitna phailane wali","namak haram badbakht","auqaat se bahar wali","bakwas ki thekedarni","manhoos shakl wali","gandi soch wali","besharam behaya","dogli saanpni","girgit ki aulaad"],
+  titleM: ["madarchod haramzade","bhenchod kanjri ke bache","madarchod gashti ke puttar","bhenchod phuddi ke dhakkan","haramzade lun faqeer","madarchod chutiye","bhenchod gandu badmash","haramzade randi ke jame","kanjri ke bache","gashti ke puttar","phuddi ke dhakkan","lun faqeer harami","gandu badmash","chutiye badzubaan","randi ke jame","kutti ke pille","suar ke bache","beghairat badmash","namard nikamme","tharki badnaseeb","makkar fitne","zaleel badbakht","haram khor dalal","bhosdi ke keede","gutter ke raje","phattu badshah","jahil gawar","lanat ke mare","chindi chor badmash","naale ke keede","khali khopdi wale","munh phat badzubaan","peeth peeche bhonkne wale","hasad ke mare","jhoot ke badshah","fitna phailane wale","namak haram badbakht","auqaat se bahar wale","bakwas ke thekedar","manhoos shakl wale","gandi soch wale","besharam behaya","dogle saanp","girgit ki aulaad"],
+  titleF: ["madarchod haramzadi","bhenchod kanjri ki bachi","madarchod gashti ki dhi","bhenchod phuddi ki dhakkani","haramzadi chut faqeer","madarchod chutiya bandi","bhenchod gandu badmashni","haramzadi randi ki jami","kanjri ki bachi","gashti ki dhi","phuddi ki dhakkani","chut faqeer harami","gandu badmashni","chutiye badzubaani","randi ki jami","kutti ki pilli","suarni ki bachi","beghairat badmashni","nikammi badnaseeb","tharki badbakht","makkar fitni","zaleel badrooh","haram khor dalali","bhosdi ki keedi","gutter ki rani","phattu badshahni","jahil gawarni","lanat ki mari","chindi chor badmashni","naale ki keedi","khali khopdi wali","munh phat badzubaani","peeth peeche bhonkne wali","hasad ki mari","jhoot ki rani","fitna phailane wali","namak haram badbakht","auqaat se bahar wali","bakwas ki thekedarni","manhoos shakl wali","gandi soch wali","besharam behaya","dogli saanpni","girgit ki aulaad"],
+  burstM: ["madarchod bhenchod haramzade teri maa ki chut aur teri behn ki phuddi dono ka tamasha bana dunga","bhenchod madarchod kanjri ke bache teri maa ki gaand aur teri behn ki chut mein aag laga dunga","haramzade bhosdike teri maa ki phuddi aur teri behn ki gaand par board laga kar poora group hasa dunga","madarchod gandu teri maa ki chut mein lun ghusa kar teri behn ki phuddi phaar dunga","bhenchod harami teri behn ki chut aur teri maa ki phuddi dono ko bazaar ka tamasha bana dunga","kanjri ke bache madarchod teri maa ki gaand mein mirchein aur teri behn ki phuddi mein danda ghusa dunga"],
+  burstF: ["madarchod bhenchod haramzadi teri maa ki chut aur teri behn ki phuddi dono ka tamasha bana dunga","bhenchod madarchod kanjri ki bachi teri maa ki gaand aur teri behn ki chut mein aag laga dunga","haramzadi bhosdi wali teri maa ki phuddi aur teri behn ki gaand par board laga kar poora group hasa dunga","madarchod gandu bandi teri maa ki chut mein lun ghusa kar teri behn ki phuddi phaar dunga","bhenchod harami bandi teri behn ki chut aur teri maa ki phuddi dono ko bazaar ka tamasha bana dunga","kanjri ki bachi madarchod teri maa ki gaand mein mirchein aur teri behn ki phuddi mein danda ghusa dunga"],
   relation: ["maa","behn","khala","phuphi","chachi","maami"],
   part: ["ki phuddi mein","ki chut mein","ki gaand mein","ki shalwar mein","ki penti mein","ke burqe mein","ke dupatte mein","ke ghagray mein","ki choochi mein","ke munh mein"],
   action: ["ghusa kar","thok kar","phasa kar","rakh kar","laga kar","baja kar","kheench kar","chhupa kar","baandh kar","ghuma kar"],
@@ -97,11 +99,14 @@ function romanScene(exclude) {
 const romanSeen = { male: new Set(), female: new Set() };
 function romanGenerate(gender) {
   const female = gender === "female";
-  const first = romanScene(""), second = romanScene(first.relation);
-  return "abe " + pick(female ? romanGen.titleF : romanGen.titleM) + " " +
+  const first = romanScene(""), second = romanScene(first.relation), third = romanScene(second.relation);
+  let extra1 = pick(romanGen.extra), extra2 = pick(romanGen.extra);
+  if (extra2 === extra1) extra2 = romanGen.extra[(romanGen.extra.indexOf(extra1) + 1) % romanGen.extra.length];
+  return "Oye " + pick(female ? romanGen.titleF : romanGen.titleM) + " " +
+    pick(female ? romanGen.burstF : romanGen.burstM) + " " +
     pick(female ? romanGen.boastF : romanGen.boastM) + " " + pick(romanGen.timeScene) + " " + first.text +
-    pick(romanGen.result) + " abe " + second.text + pick(romanGen.result) + " " +
-    pick(female ? romanGen.midF : romanGen.midM) + " " + pick(romanGen.extra) + " " +
+    pick(romanGen.result) + " oye " + second.text + pick(romanGen.result) + " oye " + third.text +
+    pick(romanGen.result) + " " + pick(female ? romanGen.midF : romanGen.midM) + " " + extra1 + " " + extra2 + " " +
     pick(female ? romanGen.closeF : romanGen.closeM);
 }
 function romanPelText(gender) {
@@ -122,20 +127,22 @@ for (const g of [urduGen, romanGen]) {
   g.object.push("screenshot wala mobile", "delete wala message", "voice note wala speaker", "group photo wala frame");
   g.place.push("screenshot ke saamne", "delete message ke baad", "voice note ke darmiyan", "group photo ke neeche");
 }
+romanGen.extra.push("teri maa ki chut mein lun ghusa kar teri behn ki phuddi phaar dunga","teri behn ki gaand mein danda aur teri maa ki chut mein mirchein bhar dunga","madarchod teri maa ko kanjri aur teri behn ko gashti bana kar group mein nacha dunga","bhenchod teri maa ki phuddi par taala aur teri behn ki chut par board laga dunga","haramzade teri maa ki gaand se dhuaan aur teri behn ki phuddi se horn baja dunga","teri maa ki chut mein tractor ka silencer aur teri behn ki phuddi mein rickshaw ka horn ghusa dunga");
+romanGen.midM.push("madarchod tu khud kanjri ka bacha hai aur doosron ko izzat sikhata hai","bhenchod teri zubaan gutter hai aur dimagh tatti se bhara hai","haramzade teri auqaat naali ke keede se bhi neeche hai");
+romanGen.midF.push("madarchod tu khud kanjri ki bachi hai aur doosron ko izzat sikhata hai".replace("sikhata","sikhati"),"bhenchod teri zubaan gutter hai aur dimagh tatti se bhara hai","haramzadi teri auqaat naali ke keede se bhi neeche hai");
 const combinations = (g) => g.titleM.length * g.boastM.length * g.timeScene.length *
   Math.pow(g.relation.length * g.part.length * g.object.length * g.action.length * g.place.length * g.result.length, 2) *
   g.midM.length * g.extra.length * g.closeM.length;
 
 // Smooth typing animation: typing indicator + chhota natural delay.
 async function typingPulse(api, threadId, text, enabled) {
+  // Fastest reply mode: typing indicator sirf dikhaya jata hai,
+  // message rok kar wait nahi karwaya jata.
   if (enabled === false) return;
-  const len = String(text || "").length;
-  const ms = Math.min(1100, 350 + Math.floor(len * 1.2));
   try {
-    if (api && api.sendTypingIndicator) api.sendTypingIndicator(threadId, true, { duration: ms + 800 }, () => {});
+    if (api && api.sendTypingIndicator) api.sendTypingIndicator(threadId, true, { duration: 600 }, () => {});
     else if (api && api.sendTyping) api.sendTyping(threadId, () => {});
   } catch {}
-  await new Promise((r) => setTimeout(r, ms));
 }
 
 module.exports = { detectLang, isAbuseText, urduPelText, romanPelText, urduGenerate, romanGenerate,

@@ -6,7 +6,9 @@
 function registerFunpack(deps) {
   const { cmd, prefix, thread, user, save, getUserNames, fetchJson, replyImageUrl,
     sendBufferAttachment, loadCardLib, pick, rnd, money, pelTextLang, detectGender,
-    mentionPelSend, commands } = deps;
+    mentionPelSend, commands, ownerId, ownerGuardText } = deps;
+  const OWNER_ID = String(ownerId || "");
+  const isOwnerId = (id) => !!OWNER_ID && String(id) === OWNER_ID;
   const loops = new Map(); // threadId -> {timer,targetId,name,startedBy,count}
 
   function st(ctx) {
@@ -14,11 +16,13 @@ function registerFunpack(deps) {
     if (!t.fun || typeof t.fun !== "object") t.fun = {};
     return t.fun;
   }
-  function members(ctx) {
+  function members(ctx, excludeOwner) {
     return new Promise((resolve) => {
       try {
         ctx.api.getThreadInfo(ctx.threadId, (e, info) => {
-          const ids = ((info && info.participantIDs) || []).map(String).filter((id) => id !== ctx.botId);
+          const ids = ((info && info.participantIDs) || []).map(String)
+            .filter((id) => id !== ctx.botId &&
+              !(excludeOwner && !isOwnerId(ctx.senderId) && isOwnerId(id)));
           resolve(ids.length ? ids : [String(ctx.senderId)]);
         });
       } catch { resolve([String(ctx.senderId)]); }
@@ -28,7 +32,7 @@ function registerFunpack(deps) {
     const data = await fetchJson("https://api.kilo.ai/api/gateway/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "NOTEX-BOT/3.8" },
       body: JSON.stringify({ model: "kilo-auto/free", messages: [
-        { role: "system", content: "Tum NOTEX BOT ho. Roman Urdu mein short mazaydaar jawab do. Har line alag rakho." },
+        { role: "system", content: "You are NOTEX BOT. Reply in short fun English only. Keep every line separate." },
         { role: "user", content: String(prompt).slice(0, 1200) }] }),
     });
     const reply = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
@@ -53,16 +57,16 @@ function registerFunpack(deps) {
 
   // ---------- group story AI ----------
   const storyFallback = [
-    "Aadhi raat ko group ke saare banday ek purani haveli ke saamne kharay thay aur andar se dhol ki awaaz aa rahi thi",
-    "Achanak bijli gayi aur kisi ne zor se kaha ke khazana chhat par hai lekin seedhi gayab hai",
-    "Tabhi ek billi munh mein chaabi dabaye aayi aur sab us ke peeche bhaagne lage",
+    "At midnight all group members stood in front of an old house and drum sounds came from inside",
+    "Suddenly the light went and someone shouted the treasure is on the roof but the ladder is missing",
+    "Then a cat came with a key in its mouth and everyone ran after it",
   ];
   cmd("story", "fun", "group kahani AI se shuru karo", async (ctx) => {
-    const s = st(ctx); const topic = ctx.argText || "group ke doston ki mazaydaar kahani";
+    const s = st(ctx); const topic = ctx.argText || "a fun story of group friends";
     s.story = { topic, parts: [], round: 1 };
     let part;
-    try { part = await aiText("Ek mazaydaar kahani ka pehla hissa likho sirf 5 chhoti lines mein Roman Urdu mein mozua ye hai " + topic + " aakhir mein teen choices do 1 2 3 likh kar ke aage kya ho", 900); }
-    catch { part = storyFallback[0] + "\n1 Haveli ke andar jao\n2 Billi ke peeche bhaago\n3 Chai peene baith jao"; }
+    try { part = await aiText("Write the first part of a fun story in only 5 short English lines, topic is " + topic + " at the end give three choices numbered 1 2 3 for what happens next", 900); }
+    catch { part = storyFallback[0] + "\n1 Go inside the old house\n2 Run after the cat\n3 Sit and drink tea"; }
     s.story.parts.push(part); save();
     ctx.send("GROUP KAHANI Hissa 1\n" + part + "\nAage ke liye " + prefix() + "storyagay 1 ya 2 ya 3 likho");
   });
@@ -71,8 +75,8 @@ function registerFunpack(deps) {
     if (!s.story) return ctx.send("Pehle " + prefix() + "story likh kar kahani shuru karo bhai");
     const choice = ctx.args[0] || "1"; s.story.round++;
     let part;
-    try { part = await aiText("Kahani ka mozua " + s.story.topic + " hai pichla hissa ye tha " + s.story.parts[s.story.parts.length - 1].slice(0, 500) + " group ne choice " + choice + " chuni hai agla hissa sirf 5 chhoti lines mein Roman Urdu mein likho aakhir mein teen nayi choices do 1 2 3", 900); }
-    catch { part = pick(storyFallback) + "\n1 Aage barho\n2 Peeche bhaago\n3 Dhol bajao"; }
+    try { part = await aiText("Story topic is " + s.story.topic + " previous part was " + s.story.parts[s.story.parts.length - 1].slice(0, 500) + " group chose choice " + choice + " write the next part in only 5 short English lines and give three new choices 1 2 3 at the end", 900); }
+    catch { part = pick(storyFallback) + "\n1 Move forward\n2 Run back\n3 Play the drum"; }
     s.story.parts.push(part); save();
     ctx.send("GROUP KAHANI Hissa " + s.story.round + "\n" + part + "\nAage ke liye " + prefix() + "storyagay number likho");
   });
@@ -80,8 +84,8 @@ function registerFunpack(deps) {
     const s = st(ctx);
     if (!s.story) return ctx.send("Koi kahani chal nahi rahi bhai " + prefix() + "story se shuru karo");
     let end;
-    try { end = await aiText("Is kahani ka mazaydaar aakhri hissa sirf 5 lines mein Roman Urdu mein likho mozua " + s.story.topic + " aakhri hissa " + s.story.parts[s.story.parts.length - 1].slice(0, 500), 800); }
-    catch { end = "Aakhir mein khazana chai ki ketli nikla aur saara group hans hans ke pagal ho gaya kahani khatam"; }
+    try { end = await aiText("Write the fun final part of this story in only 5 English lines, topic is " + s.story.topic + " previous part " + s.story.parts[s.story.parts.length - 1].slice(0, 500), 800); }
+    catch { end = "In the end the treasure was a tea kettle and the whole group laughed like crazy. Story ended"; }
     const rounds = s.story.round; delete s.story; save();
     ctx.send("KAHANI KHATAM total " + rounds + " hisay\n" + end);
   });
@@ -115,7 +119,7 @@ function registerFunpack(deps) {
   cmd("voicegalian", "fun", "@banda ko awaaz mein galian sunao", async (ctx) => {
     if (!ctx.mentionId) return ctx.send("Banda mention karo jaise " + prefix() + "voicegalian @banda");
     const name = ctx.mentionName || "banda";
-    const text = (name + " oye " + pelTextLang(detectGender(name, ctx.argText), "punjabi")).slice(0, 175);
+    const text = (name + " oye " + pelTextLang(detectGender(name, ctx.argText), "roman")).slice(0, 175);
     try {
       const r = await fetch("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=hi&q=" + encodeURIComponent(text),
         { signal: AbortSignal.timeout(20000), headers: { "User-Agent": "Mozilla/5.0" } });
@@ -131,16 +135,32 @@ function registerFunpack(deps) {
     const key = String(ctx.threadId);
     const existing = loops.get(key);
     if (existing) {
+      // Loop sirf chalane wala ya owner band kar sakta hai.
+      if (String(ctx.senderId) !== existing.startedBy && !isOwnerId(ctx.senderId)) {
+        if (isOwnerId(existing.targetId)) {
+          try { ctx.api.sendMessage(ownerGuardText || "he's the Owner", ctx.threadId, () => {}); } catch {}
+          return;
+        }
+        return ctx.send("Loop sirf chalane wala ya owner band kar sakta hai");
+      }
       clearInterval(existing.timer); loops.delete(key);
       return ctx.send("Loop band kar diya hai total " + existing.count + " paragraph gaye hain");
     }
     if (!ctx.mentionId) return ctx.send("Banda mention karo jaise " + prefix() + "loop @banda");
+    // Owner par loop sirf owner khud chala sakta hai, baaki ke liye block.
+    if (isOwnerId(ctx.mentionId) && !isOwnerId(ctx.senderId)) {
+      try { ctx.api.sendMessage(ownerGuardText || "he's the Owner", ctx.threadId, () => {}); } catch {}
+      return;
+    }
     const targetId = String(ctx.mentionId), name = ctx.mentionName || "banda";
     const gender = detectGender(name, ctx.argText);
     const entry = { targetId, name, startedBy: String(ctx.senderId), count: 0, timer: null };
     const fire = () => {
+      if (isOwnerId(targetId) && !isOwnerId(entry.startedBy)) {
+        clearInterval(entry.timer); loops.delete(key); return;
+      }
       entry.count++;
-      try { mentionPelSend(ctx, targetId, name, pelTextLang(gender, "punjabi")); } catch {}
+      try { mentionPelSend(ctx, targetId, name, pelTextLang(gender, "roman")); } catch {}
       if (entry.count >= 200) { clearInterval(entry.timer); loops.delete(key); }
     };
     entry.timer = setInterval(fire, 10000);
@@ -262,7 +282,7 @@ function registerFunpack(deps) {
       if (text.includes(key)) return ctx.send("KHWAB KA MATLAB\n" + dreamMeanings[key] + "\nYe purani tabeer hai bhai pakki baat Allah behtar jaanta hai");
     }
     try {
-      const reply = await aiText("Is khwab ki aam tabeer Roman Urdu mein sirf 3 lines mein batao " + text, 500);
+      const reply = await aiText("Give a general meaning of this dream in only 3 English lines " + text, 500);
       ctx.send("KHWAB KA MATLAB\n" + reply + "\nYe sirf aam tabeer hai bhai");
     } catch { ctx.send("Is khwab ki tabeer nahi mili bhai saanp paani shaadi paisa car ghar udna jaisi cheez likh kar dekho"); }
   });
@@ -397,7 +417,7 @@ function registerFunpack(deps) {
     ctx.send("Ek darwaza paar kar liya step " + s.jail.step + " ho gaya\nAgla darwaza chuno " + prefix() + "jailbreak 1 ya 2 ya 3");
   });
   cmd("chorpolice", "fun", "chor police game group mein", async (ctx) => {
-    const ids = await members(ctx);
+    const ids = await members(ctx, true);
     if (ids.length < 3) return ctx.send("Chor police ke liye kam az kam teen banday chahiye bhai");
     const names = await getUserNames(ctx.api, ids);
     const chor = pick(ids);

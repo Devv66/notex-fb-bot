@@ -1,5 +1,5 @@
-// NOTEX BOT v3.8.0 - Professional Messenger Bot
-// Owner: 𝙉𝙊𝙏𝙀𝙓 🖤 | Roman Urdu + English | Prefix: -
+// NOTEX BOT v4.5.0 - Professional Messenger Bot
+// Owner: 𝙉𝙊𝙏𝙀𝙓 🖤 | English replies, desi galian | Prefix: -
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -7,12 +7,14 @@ const crypto = require("crypto");
 const login = require("@nirzon-islam/omega-fca");
 const config = require("./config.json");
 const langpel = require("./langpel");
+const { englishify } = require("./english");
 
-const VERSION = "4.0.0";
+const VERSION = "4.5.0";
 const OWNER_NAME = config.owner || "𝙉𝙊𝙏𝙀𝙓 🖤";
 const OWNER_ID = String(config.ownerId || "");
 const startTime = Date.now();
 const fightThreads = new Set();
+const nameCache = new Map();
 const stats = { messages: 0, commands: 0, started: new Date().toISOString() };
 
 // ---------- local database (data.json) ----------
@@ -57,6 +59,56 @@ const prefix = () => db.prefix || "-";
 const isOwner = (id) => String(id) === OWNER_ID;
 const isAdmin = (id) => isOwner(id) || (config.adminIds || []).map(String).includes(String(id)) || db.admins.includes(String(id));
 
+// ---------- owner protection ----------
+// Achi cheezon mein owner ko mention karke har koi command de sakta hai
+// (love, hug, ship, shadi, king, izzat, dosti waghera). Sirf gandi cheezon
+// mein owner par command block hai aur bot sirf "he's the Owner" likhta hai.
+// Owner khud apne upar jo chahe chala sakta hai.
+const OWNER_GUARD_TEXT = "he's the Owner";
+const OWNER_DIRTY_COMMANDS = new Set([
+  "pel", "pelurdu", "pelpunjabi", "pelroman", "loop", "raid", "fyt",
+  "voicegalian", "voiceroast", "roast", "roastauto", "fuck", "slap",
+  "butslap", "trash", "toilet", "kick", "ban", "warn", "suspend",
+  "nickname", "rob", "jail", "wanted", "villain", "divorce",
+  "screenshotroast", "ssroast", "photomeme", "memephoto",
+  "memecaption", "caption", "chorpakro", "removeadmin", "unsend",
+  "delete", "off", "out", "stop",
+  // bakchodi pack ki gandi wali
+  "beizzati", "troll", "dushmani", "breakup", "barbaadi", "chor",
+  "gareeb", "mareez",
+]);
+function ownerMentioned(event) {
+  return !!(OWNER_ID && event && event.mentions &&
+    Object.keys(event.mentions).map(String).includes(OWNER_ID));
+}
+function ownerReplied(event) {
+  return !!(OWNER_ID && event && event.messageReply &&
+    String(event.messageReply.senderID || "") === OWNER_ID);
+}
+function ownerNameInText(text) {
+  return /\b(salman|notex)\b/i.test(String(text || ""));
+}
+function ownerTargeted(event, argText) {
+  if (!OWNER_ID) return false;
+  if (ownerMentioned(event) || ownerReplied(event)) return true;
+  return new RegExp("(^|\\D)" + OWNER_ID + "(\\D|$)").test(String(argText || ""));
+}
+function isAbuseText(text) {
+  const low = " " + String(text || "").toLowerCase() + " ";
+  return triggerWords.some((w) => low.includes(w)) || langpel.isAbuseText(text);
+}
+// Gandi command owner par hai ya kisi command mein owner ko gali di gayi hai.
+function ownerDirtyCommand(name, event, argText) {
+  if (!OWNER_ID) return false;
+  const targeted = ownerTargeted(event, argText) || ownerNameInText(argText);
+  if (!targeted) return false;
+  if (name === "gadmin") return /\bremove\b/i.test(String(argText || ""));
+  return OWNER_DIRTY_COMMANDS.has(name) || isAbuseText(argText);
+}
+function sendOwnerGuard(api, threadId) {
+  return sendRawOne(api, threadId, OWNER_GUARD_TEXT, null);
+}
+
 // ---------- helpers ----------
 const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -64,7 +116,7 @@ const money = (n) => "Rs " + Number(n).toLocaleString("en-PK");
 function uptimeText() {
   const s = Math.floor((Date.now() - startTime) / 1000);
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-  return (d ? d + " din " : "") + h + " ghante " + m + " minute " + (s % 60) + " second";
+  return (d ? d + " days " : "") + h + " hours " + m + " minutes " + (s % 60) + " seconds";
 }
 function loadAppState() {
   const file = path.join(__dirname, config.appStateFile || "account.txt");
@@ -114,14 +166,11 @@ function safeCalc(expr) {
 
 // ---------- content ----------
 const jokes = [
-  "Teacher: Beta, agar 5 aam mein se 2 kha liye to kya bacha? Student: Chilke aur guthliyan, sir.",
-  "Doctor: Tumhein araam ki sakht zaroorat hai. Mareez: To phir bill bhi araam se bhejna.",
-  "Pappu: Ammi, aaj school mein sab ne mujhe genius kaha. Ammi: Kyun? Pappu: Maine ghanti se pehle chhutti kar li.",
-  "Biwi: Suno, main moti lag rahi hoon? Shohar: Tum to chand lag rahi ho. Biwi khush. Shohar dil mein: gol bhi, door bhi.",
-  "Ek aadmi bank gaya: Mujhe loan chahiye. Manager: Wajah? Aadmi: Pichla loan bharna hai.",
-  "Student: Sir, homework kutta kha gaya. Teacher: Kutta kahan hai? Student: Woh bhi homework ke saath hazam ho gaya.",
-  "Mobile: Main 1% par hoon. Insaan: Bas ek video aur. Mobile: Allah hafiz.",
-  "Dost: Yaar neend nahi aati. Doosra: Qarz le lo, neend bhi jayegi, sukoon bhi.",
+  "Teacher: If you eat 2 of 5 mangoes, what is left? Student: The peels and the seeds, sir.",
+  "Doctor: You badly need rest. Patient: Then send the bill slowly too.",
+  "My phone said 1 percent battery. I said one more video. Phone said goodbye.",
+  "Friend: I cannot sleep. Other friend: Take a loan, sleep and peace both will leave.",
+  "Student: Sir, the dog ate my homework. Teacher: Where is the dog? Student: Digested with the homework.",
 ];
 const shayari = [
   "Dil ki baat labon par laana mushkil hai, har zakham ko sab ko dikhana mushkil hai.",
@@ -132,29 +181,28 @@ const shayari = [
   "Khudi ko kar buland itna ke har taqdeer se pehle, Khuda bande se khud poochhe bata teri raza kya hai.",
 ];
 const quotes = [
-  "Mehnat itni khamoshi se karo ke kamyabi shor macha de.",
-  "Waqt sab ka aata hai, bas sabr aur mehnat shart hai.",
-  "Jo gir kar sambhal jaye, wohi asal mein jeet-ta hai.",
-  "Ilm woh daulat hai jo baantne se barhti hai.",
-  "Apne kal ko behtar banana hai to aaj ko zaya mat karo.",
-  "Himmat haarne walon ko manzil kabhi nahi milti.",
+  "Work so quietly that success makes the noise.",
+  "Everyone gets their time, patience and hard work are the condition.",
+  "The one who falls and stands again is the real winner.",
+  "Knowledge is wealth that grows when you share it.",
+  "If you want a better tomorrow, do not waste today.",
+  "Those who give up never reach the destination.",
 ];
 const facts = [
-  "Shehad kabhi kharab nahi hota, hazaaron saal purana shehad bhi khaya ja sakta hai.",
-  "Octopus ke teen dil hote hain.",
-  "Insaan ke jism ki sab se mazboot haddi raan ki haddi hai.",
-  "Chand par aap ka wazan zameen ke muqable mein chhata hissa reh jata hai.",
-  "Duniya ki sab se lambi deewaar China ki hai, takreeban 21,000 kilometer.",
-  "Ek din mein insaan takreeban 20,000 saansein leta hai.",
+  "Honey never spoils, thousand year old honey can still be eaten.",
+  "An octopus has three hearts.",
+  "The strongest bone in the human body is the thigh bone.",
+  "On the moon your weight is one sixth of Earth.",
+  "The longest wall in the world is in China, about 21000 kilometers.",
+  "A person takes about 20000 breaths in a day.",
 ];
-const truths = ["Apni sab se bari sharmindagi wali baat batao.", "Aakhri jhoot kab aur kyun bola tha?", "Group mein sab se zyada kis par crush hai, naam batao.", "Apni search history ka aakhri lafz batao.", "Kabhi kisi dost ka raaz khola hai? Sach batao."];
-const dares = ["Apni sab se funny selfie group mein bhejo.", "Agli 5 minute har message ulta likho.", "Kisi dost ko call karke sirf 'meow' bolo.", "Apna nickname 1 ghante ke liye 'Main Pappu Hoon' rakho.", "Bina ruke 30 second tak apni tareef karo."];
-const wyr = ["Hamesha sach bolna ya hamesha jhoot pakarna?", "Ameer magar akela, ya ghareeb magar doston ke saath?", "Urrna ya ghayab hona?", "Mobile ke baghair hafta, ya doston ke baghair hafta?", "Har khana meetha, ya har khana namkeen?"];
-const eightBall = ["Bilkul haan bhai.", "Nahi, bilkul nahi.", "Shayad, waqt batayega.", "Haan, lekin mehnat karni paregi.", "Mushkil hai bhai.", "Pakka haan, bharosa rakho.", "Abhi nahi, sabr karo.", "Jawab tumhare dil mein hai bhai."];
-const funnyLines = ["Bhai tu itna funny hai ke teri shakal dekh ke hi hansi aa jati hai, joke sunane ki zaroorat hi nahi.", "Teri baatein sun ke lagta hai dimagh chhutti par gaya hai aur zubaan overtime kar rahi hai.", "Tu itna slow hai ke kachhua bhi tujhe overtake karke peeche mur ke dekhta hai.", "Bhai tu woh dost hai jisay party mein bulate hain taake khana khatam ho jaye.", "Tu bolta hai to lagta hai radio kharab ho gaya hai, awaaz hai matlab nahi."];
-const ownerLines = ["Owner 𝙉𝙊𝙏𝙀𝙓 🖤 hai, us ke saamne zubaan sambhal ke, warna main pel dunga.", "Mera owner 𝙉𝙊𝙏𝙀𝙓 🖤 hai, baaki sab mehman hain, izzat se raho.", "NOTEX bhai ka hukm chalega yahan, jo un se panga lega woh mujh se pelega."];
-const achiLines = ["Bhai Allah tumhein khush rakhe, tum achay bande ho.", "Mehnat karo bhai, kamyabi tumhari hogi in sha Allah.", "Tum jaisay dost naseeb walon ko milte hain bhai.", "Dost wohi jo mushkil mein saath de, tum waisay hi lagte ho bhai."];
-
+const truths = ["Tell your most embarrassing moment.", "When did you last lie and why?", "Who is your biggest crush in this group, say the name.", "What was the last word in your search history?", "Have you ever shared a friend secret? Tell the truth."];
+const dares = ["Send your funniest selfie in the group.", "Write every message backwards for the next 5 minutes.", "Call a friend and only say meow.", "Keep your nickname as I Am Pappu for 1 hour.", "Praise yourself for 30 seconds without stopping."];
+const wyr = ["Always tell the truth or always catch a lie?", "Rich but alone, or poor with friends?", "Fly or become invisible?", "One week without mobile, or one week without friends?", "Every food sweet, or every food salty?"];
+const eightBall = ["Yes, absolutely.", "No, not at all.", "Maybe, time will tell.", "Yes, but you will have to work hard.", "It looks difficult.", "Definitely yes, trust it.", "Not now, be patient.", "The answer is in your heart."];
+const funnyLines = ["You are so funny that people laugh at your face, no joke needed.", "Listening to you feels like the brain is on leave and the tongue is doing overtime.", "You are so slow that a turtle overtakes you and looks back.", "You are that friend who is invited so the food finishes.", "When you speak it feels like a broken radio, sound yes meaning no."];
+const ownerLines = ["Owner is NOTEX, speak with respect or I will roast you.", "My owner is NOTEX, everyone else is a guest here.", "NOTEX rules here, whoever fights him fights me."];
+const achiLines = ["May Allah keep you happy, you are a good person.", "Work hard, success will be yours in sha Allah.", "Friends like you are found by lucky people.", "A real friend stands in trouble, you look like that friend."];
 const triggerWords = ["bc","mc","bhenchod","madarchod","chutiya","gandu","harami","kutta","suar","randi","phudi","lun","gaand","tatti","bhosdi","lodu","jhantu","chinal","dalal","hijra","namard","beghairat","zalil","kamina","ullu","bewakoof","jahil","gawar","nalayak","nikamma","phattu","darpok","bhagoda","chor","dhokebaaz","jhoota","makkar","fitna","shaitaan","iblis","lanat","thoo","bakwas","faltu","wahiyat","ghatiya","neech","kameena","badmash","lafanga","awara","sharabi","nashedi","juaari","satbaaz","tharki","hawasi","kameeni","badtameez","badzubaan","munhphat","akdu","magroor","ghamandi","zalim","sitamgar","qatil","khooni","daku","lutera","thag","fraud","dhongi","pakhandi","munafiq","kaafir","murtad","gustakh","beadab","baya","chamcha","talwa","girgit","saamp","bichhu","kida","keeda","machhar","makhi","gandagi","kachra","kooda","gutter","naala","badboo","sada","gala","basi","kharab","toota","phoota","ujda","barbaad","tabah","fanaa","mitti","raakh","dhuaan","aag","shola","bijli","toofaan","zalzala","sailaab","qayamat","jahannam","dozakh","azaab","saza","qaid","zanjeer","phansi","sooli","qabar","kafan","janaza","mayyat","laash","murda","bhoot","chudail","jin","pari","dev","rakshas","asur","daanav","haiwaan","janwar","darinda","bhediya","lomdi","geedar","bandar","langoor","gadha","khachar","ghoda","bail","bhains","bakra","murga","kabootar","kawwa","ullu","chamgadar","chuha","billaa","kutta","pilla"];
 const femaleNames = new Set(["nora","sweetiie","sweetie","alizey","rimsha","amrpali","jannat","aisha","ayesha","fatima","zainab","maryam","maria","sana","hira","iqra","mahnoor","noor","ayza","aliza","anaya","areeba","arooj","asma","bushra","dania","eman","emaan","farah","fariha","hania","hiba","hoor","ifra","imama","irum","javeria","kanwal","khadija","kinza","komal","laiba","maham","mahira","malaika","manahil","mehak","mehwish","minahil","misha","momal","munazza","nadia","naila","nazia","neha","nida","nimra","noreen","pari","rabia","raheela","ramsha","rida","rimsha","roshni","rubab","rukhsar","saba","sabina","sadia","safa","saima","sajal","salma","samina","samra","sanam","sania","sara","sarah","sehrish","shabana","shagufta","shaista","shama","shazia","shiza","sidra","simra","sobia","sonia","sumbal","sundas","tabassum","tahira","tania","tayyaba","tooba","urooj","uzma","warda","wajiha","yumna","zahra","zainab","zakia","zara","zareen","zarnab","zeenat","zoya","zunaira","priya","pooja","neha","kavita","anjali","deepika","kajal","komal","payal","rani","rekha","seema","shilpa","simran","sonam","sunita","usha","vandana","geeta","meena","radha","sita","gita","lata","asha","kiran","mala","nisha","ritu","sarita","shanti","suman","tara","uma","veena","vidya","yashoda","chudail","bandi","larki","ladki","aurat","baji","api","didi","behen","behn"]);
 function detectGender(name, extraText) {
@@ -515,20 +563,20 @@ function pelText(gender) {
 }
 function pelMessage(name, gender, extraText) {
   const g = gender || detectGender(name, extraText);
-  return "@" + name + " " + pelText(g);
+  return "@" + name + " " + langpel.romanPelText(g);
 }
 // Language detector: Urdu gali par Urdu jawab, Punjabi par Punjabi, Roman par Roman.
 function pelTextLang(gender, lang) {
   if (lang === "urdu") return langpel.urduPelText(gender);
-  if (lang === "roman") return langpel.romanPelText(gender);
-  return pelText(gender);
+  if (lang === "punjabi") return pelText(gender);
+  return langpel.romanPelText(gender);
 }
 function pelLangFromArg(argText, fallbackText) {
   const a = String(argText || "").toLowerCase();
   if (/urdu|اردو/.test(a)) return "urdu";
   if (/punjabi|پنجابی/.test(a)) return "punjabi";
   if (/roman/.test(a)) return "roman";
-  return langpel.detectLang(fallbackText || argText || "");
+  return "roman";
 }
 
 
@@ -627,18 +675,18 @@ function sendRawOne(api, threadId, body, mentions) {
     setTimeout(finish, 4000);
   });
 }
-async function sendOne(api, threadId, msg, mentions) {
-  const styled = styleMessage(msg, mentions, bi);
+async function sendOne(api, threadId, msg, mentions, raw) {
+  const styled = styleMessage(raw ? msg : englishify(msg), mentions, bi);
   await langpel.typingPulse(api, threadId, styled.body, thread(threadId).animation !== false);
   return sendRawOne(api, threadId, styled.body, styled.mentions);
 }
 // Aam replies hamesha ek hi message mein jati hain.
-async function sendLines(api, threadId, msg) { return sendOne(api, threadId, msg, null); }
-async function sendSentences(api, threadId, mentions, text) {
+async function sendLines(api, threadId, msg, raw) { return sendOne(api, threadId, msg, null, raw); }
+async function sendSentences(api, threadId, mentions, text, raw) {
   const clean = mentions && mentions.length
-    ? String(text || "").replace(/\bbhaiyo\b/gi, "").replace(/\bbhai\b/gi, "").replace(/\s+/g, " ").trim()
+    ? String(text || "").replace(/\bbhaiyo\b/gi, "").replace(/\bbhai\b/gi, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim()
     : text;
-  return sendOne(api, threadId, clean, mentions);
+  return sendOne(api, threadId, clean, mentions, raw);
 }
 // Galian ek hi paragraph mein bina lines ke, simple bold, aakhir mein heart.
 async function sendPelLines(api, threadId, mentions, text) {
@@ -659,13 +707,13 @@ async function fetchJson(url, opts) {
   if (!r.ok) throw new Error("http " + r.status);
   return r.json();
 }
-async function sendAttachment(ctx, url, ext, body, mentions) {
+async function sendAttachment(ctx, url, ext, body, mentions, raw) {
   const r = await fetch(url, { signal: AbortSignal.timeout(60000), headers: { "User-Agent": "NOTEX-BOT/2.1 (Messenger bot)" } });
   if (!r.ok) throw new Error("http " + r.status);
   const file = path.join(__dirname, "tmp-" + Date.now() + "-" + Math.floor(Math.random() * 1e6) + ext);
   fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
   const stream = fs.createReadStream(file); stream.on("error", () => {});
-  const styled = styleMessage(body || "", mentions);
+  const styled = styleMessage(raw ? (body || "") : englishify(body || ""), mentions);
   const msg = styled.mentions ? { body: styled.body, attachment: stream, mentions: styled.mentions } : { body: styled.body, attachment: stream };
   await new Promise((resolve) => ctx.api.sendMessage(msg, ctx.threadId, () => { setTimeout(() => fs.unlink(file, () => {}), 2000); resolve(); }));
 }
@@ -684,20 +732,20 @@ async function animeGifUrl(cat) {
 }
 // Cards ki jagah full romantic anime GIF, kiss hug cuddle wala, explicit scene nahi.
 // Naam aur details usi ek message mein tarteeb se simple bold aati hain.
-async function sendRomanticAnime(ctx, cats, body, mentions) {
+async function sendRomanticAnime(ctx, cats, body, mentions, raw) {
   const list = Array.isArray(cats) ? cats.slice() : [cats];
   // pehle random category, fail ho to baaki ek ek karke
   const first = pick(list);
   const order = [first].concat(list.filter((c) => c !== first));
   for (const cat of order) {
-    try { await sendAnimeGif(ctx, cat, body, mentions); return true; } catch {}
+    try { await sendAnimeGif(ctx, cat, body, mentions, raw); return true; } catch {}
   }
-  await sendSentences(ctx.api, ctx.threadId, mentions, body);
+  await sendSentences(ctx.api, ctx.threadId, mentions, body, raw);
   return false;
 }
-async function sendAnimeGif(ctx, cat, body, mentions) {
+async function sendAnimeGif(ctx, cat, body, mentions, raw) {
   const url = await animeGifUrl(cat);
-  await sendAttachment(ctx, url, ".gif", body || "", mentions);
+  await sendAttachment(ctx, url, ".gif", raw ? (body || "") : englishify(body || ""), mentions, true);
 }
 
 
@@ -915,14 +963,14 @@ async function sendCardBuffer(ctx, buffer, body, mentions) {
   fs.writeFileSync(file, buffer);
   const stream = fs.createReadStream(file); stream.on("error", () => {});
   await new Promise((resolve) => {
-    const styled = styleMessage(body || "", mentions);
+    const styled = styleMessage(englishify(body || ""), mentions);
     try { ctx.api.sendMessage(styled.mentions ? { body: styled.body, attachment: stream, mentions: styled.mentions } : { body: styled.body, attachment: stream }, ctx.threadId,
       () => { setTimeout(() => fs.unlink(file, () => {}), 2000); resolve(); }); }
     catch { fs.unlink(file, () => {}); resolve(); }
     setTimeout(resolve, 8000);
   });
 }
-async function sendBufferAttachment(ctx, buffer, ext, body) {
+async function sendBufferAttachment(ctx, buffer, ext, body, mentions) {
   const safeExt = /^\.[a-z0-9]{2,5}$/i.test(ext || "") ? ext : ".bin";
   const file = path.join(__dirname, "tmp-file-" + Date.now() + "-" + Math.floor(Math.random() * 1e6) + safeExt);
   fs.writeFileSync(file, buffer);
@@ -930,7 +978,7 @@ async function sendBufferAttachment(ctx, buffer, ext, body) {
   await new Promise((resolve) => {
     let done = false;
     const finish = () => { if (!done) { done = true; setTimeout(() => fs.unlink(file, () => {}), 2000); resolve(); } };
-    try { ctx.api.sendMessage({ body: styleMessage(body || "").body, attachment: stream }, ctx.threadId, finish); }
+    const styled = styleMessage(englishify(body || ""), mentions); try { ctx.api.sendMessage(styled.mentions ? { body: styled.body, attachment: stream, mentions: styled.mentions } : { body: styled.body, attachment: stream }, ctx.threadId, finish); }
     catch { finish(); }
     setTimeout(finish, 60000);
   });
@@ -962,7 +1010,7 @@ async function sendRelationship(ctx, id1, id2) {
   const name1 = names[id1], name2 = names[id2];
   const percent = relationshipPercent(id1, id2);
   const feeling = feelingText(percent);
-  const tag1 = "@" + name1.split(" ")[0], tag2 = "@" + name2.split(" ")[0];
+  const tag1 = "@" + name1, tag2 = "@" + name2;
   const body = ["RELATIONSHIP ❤️", tag1 + " ❤️ " + tag2, name1 + " aur " + name2, "Rishta " + percent + "% mazboot hai", feeling, "Dil se dua hai jodi salamat rahe"].join("\n");
   const mentions = [{ id: id1, tag: tag1, fromIndex: body.indexOf(tag1) }, { id: id2, tag: tag2, fromIndex: body.indexOf(tag2) }];
   await sendRomanticAnime(ctx, ["kiss", "hug", "cuddle", "blush"], body, mentions);
@@ -972,7 +1020,7 @@ async function sendShadi(ctx, id1, id2) {
   const names = await getUserNames(ctx.api, [id1, id2]);
   const name1 = names[id1], name2 = names[id2];
   const percent = relationshipPercent(id1, id2);
-  const tag1 = "@" + name1.split(" ")[0], tag2 = "@" + name2.split(" ")[0];
+  const tag1 = "@" + name1, tag2 = "@" + name2;
   const body = ["SHADI MUBARAK ❤️", tag1 + " ❤️ " + tag2, name1 + " aur " + name2 + " ki shadi tay ho gayi hai", "Rishta " + percent + "% mazboot hai", "Allah jodi salamat rakhe mithaas group mein baanto"].join("\n");
   const mentions = [{ id: id1, tag: tag1, fromIndex: body.indexOf(tag1) }, { id: id2, tag: tag2, fromIndex: body.indexOf(tag2) }];
   await sendRomanticAnime(ctx, ["kiss", "hug", "cuddle", "blush", "wink"], body, mentions);
@@ -983,7 +1031,7 @@ async function sendDivorce(ctx, id1, id2) {
   const names = await getUserNames(ctx.api, [id1, id2]);
   const name1 = names[id1], name2 = names[id2];
   const percent = 100 - relationshipPercent(id1, id2) + 35;
-  const tag1 = "@" + name1.split(" ")[0], tag2 = "@" + name2.split(" ")[0];
+  const tag1 = "@" + name1, tag2 = "@" + name2;
   const body = ["DIVORCE HO GAYA 💔", tag1 + " 💔 " + tag2, name1 + " aur " + name2 + " ka rishta khatam ho gaya hai", "Nafrat " + percent + "% hai", "Ab dono apne apne raste jao group mein tamasha band karo"].join("\n");
   const mentions = [{ id: id1, tag: tag1, fromIndex: body.indexOf(tag1) }, { id: id2, tag: tag2, fromIndex: body.indexOf(tag2) }];
   await sendRomanticAnime(ctx, ["cry", "hug", "pout"], body, mentions);
@@ -996,28 +1044,29 @@ async function sendBabyCard(ctx, id1, id2) {
   const clean2 = cardName(name2).replace(/[^A-Za-z]/g, "") || "Tex";
   const babyName = clean1.slice(0, Math.ceil(clean1.length / 2)) + clean2.slice(Math.floor(clean2.length / 2)).toLowerCase();
   const percent = 70 + (relationshipPercent(id1, id2) % 31);
-  const tag1 = "@" + name1.split(" ")[0], tag2 = "@" + name2.split(" ")[0];
+  const tag1 = "@" + name1, tag2 = "@" + name2;
   const body = ["BABY MUBARAK 👶", tag1 + " ❤️ " + tag2, name1 + " aur " + name2 + " ke baby ka naam " + babyName + " rakha gaya hai", "Pyara pan " + percent + "% hai", "Mithaas group mein baanto"].join("\n");
   const mentions = [{ id: id1, tag: tag1, fromIndex: body.indexOf(tag1) }, { id: id2, tag: tag2, fromIndex: body.indexOf(tag2) }];
   await sendRomanticAnime(ctx, ["cuddle", "hug", "happy", "blush"], body, mentions);
 }
-async function randomMemberId(ctx) {
+async function randomMemberId(ctx, allowOwner) {
   const info = await new Promise((r) => { try { ctx.api.getThreadInfo(ctx.threadId, (e, i) => r(e ? null : i)); } catch { r(null); } });
-  const ids = ((info && info.participantIDs) || []).map(String).filter((id) => id !== ctx.botId);
+  const ids = ((info && info.participantIDs) || []).map(String)
+    .filter((id) => id !== ctx.botId && (allowOwner || isOwner(ctx.senderId) || id !== OWNER_ID));
   return ids.length ? ids[Math.floor(Math.random() * ids.length)] : String(ctx.senderId);
 }
 async function sendTitleCard(ctx, title, accent, lines) {
-  const id = String(ctx.mentionId || await randomMemberId(ctx));
+  const id = String(ctx.mentionId || await randomMemberId(ctx, title !== "VILLAIN"));
   const names = await getUserNames(ctx.api, [id]);
   const name = names[id] || ctx.mentionName || "Member";
-  const tag = "@" + name.split(" ")[0];
+  const tag = "@" + name;
   const body = [title + " " + tag, "Naam " + name].concat(lines).join("\n");
   const cats = { KING: ["smile", "wink", "thumbsup"], QUEEN: ["kiss", "blush", "wink", "hug"], VILLAIN: ["smug", "stare", "wink"], HERO: ["happy", "thumbsup", "smile"] }[title] || ["happy", "smile"];
   await sendRomanticAnime(ctx, cats, body, [{ id, tag, fromIndex: body.indexOf(tag) }]);
 }
 async function sendSingleCard(ctx, o, fallbackLines) {
   const name = o.name || "Member";
-  const tag = "@" + String(name).split(" ")[0];
+  const tag = "@" + String(name);
   const body = [o.title + " " + tag, "Naam " + name].concat(o.lines || []).join("\n");
   const cats = { profile: ["wink", "smile", "blush"], jail: ["pout", "cry", "stare"], wanted: ["stare", "smug", "wink"], rank: ["happy", "thumbsup", "smile", "dance"] }[o.style] || ["happy", "smile"];
   const mentions = o.id ? [{ id: String(o.id), tag, fromIndex: body.indexOf(tag) }] : null;
@@ -1028,19 +1077,25 @@ async function sendSingleCard(ctx, o, fallbackLines) {
 const commands = {};
 function cmd(name, category, desc, handler, opts) { commands[name] = Object.assign({ name, category, desc, handler }, opts || {}); }
 const CATS = { ai: "AI", media: "MEDIA", admin: "ADMIN", group: "GROUP", fun: "FUN", economy: "ECONOMY", utility: "UTILITY", info: "INFO" };
+const helpCache = {};
 function helpText(cat) {
   const p = prefix();
-  const lines = ["NOTEX BOT", "Owner " + OWNER_NAME, "Version " + VERSION, "Total Commands " + Object.keys(commands).length, ""];
+  const cacheKey = p + "|" + (cat || "all") + "|" + Object.keys(commands).length;
+  if (helpCache[cacheKey]) return helpCache[cacheKey];
+  const icons = { ai: "🤖", media: "🎬", admin: "🛡️", group: "👥", fun: "🎮", economy: "💰", utility: "🧰", info: "ℹ️" };
+  const lines = ["🖤 NOTEX BOT", "Owner " + OWNER_NAME, "Version " + VERSION + "  Commands " + Object.keys(commands).length, "Fast reply mode ON", ""];
   for (const key of Object.keys(CATS)) {
     if (cat && cat !== key) continue;
     const list = Object.values(commands).filter((c) => c.category === key);
     if (!list.length) continue;
-    lines.push(CATS[key]);
-    for (const c of list) lines.push(p + c.name + (c.owner ? " 🔒" : c.admin ? " 🔒" : ""));
+    lines.push((icons[key] || "✦") + " " + CATS[key] + " " + list.length);
+    const names = list.map((c) => p + c.name + (c.owner || c.admin ? " 🔒" : ""));
+    for (let i = 0; i < names.length; i += 3) lines.push(names.slice(i, i + 3).join("   "));
     lines.push("");
   }
-  lines.push(p + "help ai/media/admin/group/fun/economy/utility/info");
-  return styleMessage(lines.join("\n")).body;
+  lines.push(p + "help ai media admin group fun economy utility info");
+  lines.push(p + "speed  " + p + "status  " + p + "power");
+  return (helpCache[cacheKey] = styleMessage(lines.join("\n")).body);
 }
 
 // ctx: {api,event,args,argText,senderId,threadId,botId,send,mentionId,mentionName}
@@ -1061,8 +1116,14 @@ function mentionPelSend(ctx, targetId, name, text) {
 // ===== INFO =====
 cmd("help", "info", "saari commands ki list", (ctx) => ctx.send(helpText((ctx.args[0] || "").toLowerCase() || null)));
 cmd("owner", "info", "bot ka owner kon hai", (ctx) => ctx.send("Owner " + OWNER_NAME + "\nOwner ID: " + OWNER_ID));
-cmd("botinfo", "info", "bot ki maloomat", (ctx) => ctx.send(["NOTEX BOT v" + VERSION, "Owner " + OWNER_NAME, "Prefix: " + prefix(), "Commands: " + Object.keys(commands).length, "Uptime: " + uptimeText(), "Messages dekhe: " + stats.messages, "Commands chale: " + stats.commands].join("\n")));
-cmd("ping", "info", "bot zinda hai ya nahi", (ctx) => ctx.send("Pong bhai, bot zinda hai. Uptime: " + uptimeText()));
+cmd("botinfo", "info", "bot information", (ctx) => ctx.send(["🖤 NOTEX BOT", "Version " + VERSION, "Owner " + OWNER_NAME, "Prefix " + prefix(), "Commands " + Object.keys(commands).length, "Uptime " + uptimeText(), "Messages seen " + stats.messages, "Commands used " + stats.commands, "Fast reply mode ON"].join("\n")));
+cmd("ping", "info", "check bot is alive", (ctx) => ctx.send("🏓 Pong\nBot is online\nUptime " + uptimeText()));
+cmd("speed", "info", "reply speed check", (ctx) => {
+  const t0 = Date.now();
+  ctx.send("⚡ NOTEX BOT speed\nReply ready in " + Math.max(1, Date.now() - t0) + " ms\nFast reply mode ON\nUptime " + uptimeText());
+});
+cmd("menu", "info", "command menu", (ctx) => ctx.send(helpText((ctx.args[0] || "").toLowerCase() || null)));
+cmd("status", "info", "bot status", (ctx) => ctx.send(["🖤 NOTEX BOT STATUS", "Online YES", "Version " + VERSION, "Commands " + Object.keys(commands).length, "Uptime " + uptimeText(), "Messages seen " + stats.messages, "Commands used " + stats.commands, "Fast reply mode ON", "English replies ON"].join("\n")));
 cmd("uptime", "info", "bot kab se chal raha hai", (ctx) => ctx.send("Bot chal raha hai: " + uptimeText()));
 cmd("version", "info", "bot ka version", (ctx) => ctx.send("NOTEX BOT version " + VERSION + " | Owner " + OWNER_NAME));
 cmd("stats", "info", "bot ke numbers", (ctx) => ctx.send("Messages: " + stats.messages + "\nCommands: " + stats.commands + "\nUsers database mein: " + Object.keys(db.users).length + "\nGroups database mein: " + Object.keys(db.threads).length));
@@ -1088,7 +1149,7 @@ cmd("tid", "utility", "is group/chat ki ID", (ctx) => ctx.send("Thread ID: " + c
 cmd("time", "utility", "abhi ka waqt Pakistan", (ctx) => ctx.send("Waqt: " + new Date().toLocaleString("en-PK", { timeZone: "Asia/Karachi", hour12: true })));
 cmd("date", "utility", "aaj ki tareekh", (ctx) => ctx.send("Tareekh: " + new Date().toLocaleDateString("en-PK", { timeZone: "Asia/Karachi", weekday: "long", day: "numeric", month: "long", year: "numeric" })));
 cmd("calc", "utility", "hisaab karo, jaise -calc 25*4+10", (ctx) => { const r = safeCalc(ctx.argText); ctx.send(r === null ? "Bhai sahi hisaab likho, jaise " + prefix() + "calc 25*4+10" : ctx.argText + " = " + r); });
-cmd("say", "utility", "bot wohi bole jo likho", (ctx) => ctx.send(ctx.argText || "Bhai kya bolun?"));
+cmd("say", "utility", "say what you write", (ctx) => ctx.argText ? ctx.sendRaw(ctx.argText) : ctx.send("Write what I should say"));
 cmd("reverse", "utility", "baat ulti kar do", (ctx) => ctx.send(ctx.argText ? ctx.argText.split("").reverse().join("") : "Bhai kuch likho to sahi."));
 cmd("upper", "utility", "BAAT BARI KAR DO", (ctx) => ctx.send((ctx.argText || "kuch likho bhai").toUpperCase()));
 cmd("lower", "utility", "baat chhoti kar do", (ctx) => ctx.send((ctx.argText || "KUCH LIKHO BHAI").toLowerCase()));
@@ -1147,15 +1208,22 @@ cmd("admins", "group", "group admins ki list", (ctx) => ctx.api.getThreadInfo(ct
   const ids = info.adminIDs.map((a) => String(a.id || a));
   ctx.api.getUserInfo(ids, (e2, users) => ctx.send("Group Admins:\n" + ids.map((id, i) => (i + 1) + ". " + (users && users[id] ? users[id].name : id)).join("\n")));
 }));
-cmd("tagall", "group", "sab ko tag karo", (ctx) => ctx.api.getThreadInfo(ctx.threadId, (err, info) => {
-  if (err || !info || !info.participantIDs) return ctx.send("Members nahi mile bhai.");
+cmd("tagall", "group", "sab ko asal tag karo", async (ctx) => {
+  const info = await new Promise((r) => { try { ctx.api.getThreadInfo(ctx.threadId, (e, i) => r(e ? null : i)); } catch { r(null); } });
+  if (!info || !info.participantIDs) return ctx.send("Members not found");
   const ids = info.participantIDs.map(String).filter((id) => id !== ctx.botId);
-  const note = ctx.argText || "Sab aa jao bhaiyo";
-  const text = note + " " + ids.map(() => "@member").join(" ");
-  const mentions = []; let index = text.indexOf("@member");
-  for (const id of ids) { mentions.push({ id, tag: "@member", fromIndex: index }); index = text.indexOf("@member", index + 1); }
-  sendOne(ctx.api, ctx.threadId, text, mentions);
-}), { admin: true });
+  const names = await getUserNames(ctx.api, ids);
+  const note = ctx.argText || "Everyone come here";
+  // Asal tag poore naam se, 40 banday ek message mein taake tag tootay nahi.
+  for (let i = 0; i < ids.length; i += 40) {
+    const chunk = ids.slice(i, i + 40);
+    const tags = chunk.map((id) => "@" + String(names[id] || "Member").replace(/\s+/g, " ").trim());
+    const text = (i === 0 ? note + "\n" : "") + tags.join(" ");
+    const mentions = []; let index = 0;
+    chunk.forEach((id, j) => { const at = text.indexOf(tags[j], index); mentions.push({ id, tag: tags[j], fromIndex: at }); index = at + tags[j].length; });
+    await sendOne(ctx.api, ctx.threadId, text, mentions);
+  }
+}, { admin: true });
 cmd("kick", "group", "@banda ko group se nikaalo", (ctx) => {
   if (!needMention(ctx, "kick @banda")) return;
   if (ctx.mentionId === OWNER_ID) return ctx.send("Bhai owner ko nikaalne ki koshish bhi mat karo.");
@@ -1230,7 +1298,8 @@ cmd("nickall", "group", "-nickall naam, sab ka nickname badlo", (ctx) => {
   if (!name) return ctx.send("Bhai sab ke liye naya nickname likho, jaise " + prefix() + "nickall NOTEX");
   ctx.api.getThreadInfo(ctx.threadId, async (err, info) => {
     if (err || !info || !info.participantIDs) return ctx.send("Members nahi mile bhai.");
-    const ids = info.participantIDs.map(String).filter((id) => id !== ctx.botId);
+    const ids = info.participantIDs.map(String)
+      .filter((id) => id !== ctx.botId && (isOwner(ctx.senderId) || id !== OWNER_ID));
     ctx.send(ids.length + " bandon ka nickname badal raha hoon bhai, ruk jao.");
     let done = 0, fail = 0;
     for (const id of ids) {
@@ -1265,11 +1334,11 @@ cmd("pel", "fun", "@banda/@bandi ko pelo urdu punjabi roman", (ctx) => { if (nee
 cmd("pelurdu", "fun", "@banda ko Urdu script galian", (ctx) => { if (needMention(ctx, "pelurdu @banda")) mentionPelSend(ctx, ctx.mentionId, ctx.mentionName, langpel.urduPelText(detectGender(ctx.mentionName, ctx.argText))); });
 cmd("pelpunjabi", "fun", "@banda ko Punjabi galian", (ctx) => { if (needMention(ctx, "pelpunjabi @banda")) mentionPelSend(ctx, ctx.mentionId, ctx.mentionName, pelText(detectGender(ctx.mentionName, ctx.argText))); });
 cmd("pelroman", "fun", "@banda ko Roman Urdu galian", (ctx) => { if (needMention(ctx, "pelroman @banda")) mentionPelSend(ctx, ctx.mentionId, ctx.mentionName, langpel.romanPelText(detectGender(ctx.mentionName, ctx.argText))); });
-cmd("langtest", "utility", "language detector test karo", (ctx) => ctx.send("Detector bola ye " + langpel.detectLang(ctx.argText) + " hai\nUrdu gali par Urdu jawab milega\nPunjabi gali par Punjabi jawab milega\nRoman gali par Roman jawab milega"));
+cmd("langtest", "utility", "language detector test karo", (ctx) => ctx.send("Detector bola ye " + langpel.detectLang(ctx.argText) + " hai\nDefault Roman Urdu bari galian\n-pelpunjabi par Punjabi\n-pelurdu par Urdu script"));
 cmd("animation", "group", "typing animation on/off", (ctx) => { const t = thread(ctx.threadId); const sub = (ctx.args[0] || "").toLowerCase(); if (sub !== "on" && sub !== "off") return ctx.send("Animation " + (t.animation === false ? "OFF" : "ON") + " hai\n" + prefix() + "animation on ya off likho"); t.animation = sub === "on"; save(); ctx.send("Animation " + (t.animation ? "ON" : "OFF") + " ho gaya typing smooth chalega"); }, { admin: true });
 cmd("roast", "fun", "@banda ki halki si beizzati", (ctx) => { if (needMention(ctx, "roast @banda")) mentionSend(ctx, ctx.mentionId, ctx.mentionName, pick(funnyLines)); });
 cmd("joke", "fun", "ek funny joke sunao", (ctx) => ctx.send(pick(jokes)));
-cmd("shayari", "fun", "ek shayari sunao", (ctx) => ctx.send(pick(shayari)));
+cmd("shayari", "fun", "desi shayari", (ctx) => ctx.sendRaw(pick(shayari)));
 cmd("quote", "fun", "ek achi baat sunao", (ctx) => ctx.send(pick(quotes)));
 cmd("fact", "fun", "ek hairan kun fact", (ctx) => ctx.send(pick(facts)));
 cmd("truth", "fun", "truth wala sawal", (ctx) => ctx.send("Truth: " + pick(truths)));
@@ -1474,7 +1543,7 @@ cmd("ai", "ai", "AI se baat karo", async (ctx) => {
     const data = await fetchJson("https://api.kilo.ai/api/gateway/v1/chat/completions", {
       method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "NOTEX-BOT/2.1 (Messenger bot)" },
       body: JSON.stringify({ model: "kilo-auto/free", messages: [
-        { role: "system", content: "Tum NOTEX BOT ho, owner 𝙉𝙊𝙏𝙀𝙓 🖤 hai. Roman Urdu mein short dostana jawab do, har line alag jumla rakho." },
+        { role: "system", content: "You are NOTEX BOT, owner is NOTEX. Always reply in short friendly English, even if the user writes Roman Urdu or Hindi. Keep each line simple." },
         { role: "user", content: ctx.argText.slice(0, 1000) }] }),
     });
     const reply = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
@@ -1611,9 +1680,9 @@ cmd("math","utility","math alias",async ctx=>commands.calc.handler(ctx));
 cmd("convert","utility","unit badlo",ctx=>{const n=parseFloat(ctx.args[0]);const from=(ctx.args[1]||"").toLowerCase();const to=(ctx.args[2]||"").toLowerCase();const table={km_mi:0.621371,mi_km:1.60934,kg_lb:2.20462,lb_kg:0.453592,m_ft:3.28084,ft_m:0.3048,cm_in:0.393701,in_cm:2.54,l_gal:0.264172,gal_l:3.78541};if(!isFinite(n)||!from||!to)return ctx.send("Bhai aise likho: "+prefix()+"convert 10 km mi");if(from==="c"&&to==="f")return ctx.send(n+" C = "+(n*9/5+32).toFixed(2)+" F");if(from==="f"&&to==="c")return ctx.send(n+" F = "+((n-32)*5/9).toFixed(2)+" C");const f=table[from+"_"+to];ctx.send(f?n+" "+from+" = "+(n*f).toFixed(4)+" "+to:"Bhai ye conversion nahi hai. km mi, kg lb, m ft, cm in, l gal, c f");});
 cmd("currency","utility","currency rate",async ctx=>{const amt=parseFloat(ctx.args[0])||1;const from=(ctx.args[1]||"USD").toUpperCase();const to=(ctx.args[2]||"PKR").toUpperCase();try{const d=await fetchJson("https://open.er-api.com/v6/latest/"+from);const rate=d.rates&&d.rates[to];if(!rate)throw new Error("rate");ctx.send(amt+" "+from+" = "+(amt*rate).toLocaleString("en-PK",{maximumFractionDigits:2})+" "+to);}catch{ctx.send("Bhai rate nahi mila, currency code check karo.");}});
 cmd("prayer","utility","namaz waqt",async ctx=>{const city=ctx.argText||"Lahore";try{const d=await fetchJson("https://api.aladhan.com/v1/timingsByCity?city="+encodeURIComponent(city)+"&country=Pakistan&method=1");const t=d.data.timings;ctx.send(["Namaz waqt "+city,"Fajr: "+t.Fajr,"Dhuhr: "+t.Dhuhr,"Asr: "+t.Asr,"Maghrib: "+t.Maghrib,"Isha: "+t.Isha].join("\n"));}catch{ctx.send("Bhai namaz waqt nahi mila, sheher check karo.");}});
-cmd("hadees","utility","hadees",ctx=>ctx.send(pick(hadeesList)));
-cmd("dua","utility","dua",ctx=>ctx.send(pick(duaList)));
-cmd("islamic","utility","islamic quote",ctx=>ctx.send(pick([...hadeesList,...duaList,...quotes])));
+cmd("hadees","utility","hadees",ctx=>ctx.sendRaw(pick(hadeesList)));
+cmd("dua","utility","dua",ctx=>ctx.sendRaw(pick(duaList)));
+cmd("islamic","utility","islamic quote",ctx=>ctx.sendRaw(pick([...hadeesList,...duaList])));
 cmd("namemeaning","utility","naam ka matlab",ctx=>{const n=(ctx.args[0]||"").toLowerCase().replace(/[^a-z]/g,"");if(!n)return ctx.send("Bhai naam likho.");ctx.send(nameMeanings[n]?n+" ka matlab: "+nameMeanings[n]:"Bhai is naam ka matlab meri list mein nahi hai.");});
 cmd("lovepct","fun","love percent",async ctx=>commands.love.handler(ctx));
 cmd("friendship","fun","dosti percent",ctx=>{if(needMention(ctx,"friendship @banda"))mentionSend(ctx,ctx.mentionId,ctx.mentionName,"dosti ka meter: "+rnd(0,100)+"% bhai, dosti salamat rahe.");});
@@ -1671,7 +1740,7 @@ cmd("fuck","fun","@banda funny fuck romantic anime ke saath",async ctx=>{
   const names=await getUserNames(ctx.api,[id]);
   const name=names[id]||ctx.mentionName||"Member";
   const ownerPlain=cardName(String(OWNER_NAME).normalize("NFKC"))||"NOTEX";
-  const tag="@"+name.split(" ")[0];
+  const tag="@"+name;
   const body=["FUCKED ❤️",tag+" owner "+ownerPlain+" se fucked ho raha hai","Mazaaq wala scene hai","Dil par mat lo"].join("\n");
   await sendRomanticAnime(ctx,["kiss","hug","cuddle","blush"],body,[{id,tag,fromIndex:body.indexOf(tag)}]);
 });
@@ -1729,19 +1798,52 @@ async function handleWelcome(api, event, botId) {
       if (OWNER_ID) await sendLines(api, OWNER_ID, "NOTEX BOT ALERT\nBot naye group mein add ho gaya hai\nGroup " + groupName + "\nGroup ID " + event.threadID + "\nMembers " + members);
       continue;
     }
-    const name = (part.fullName || "Member").split(" ")[0];
-    const msg = t.welcome || "Khush aamdeed salaam karo aur izzat se raho";
-    // Card nahi, sirf ek anime welcome GIF aur usi ek message mein tarteeb se details.
+    const name = String(part.fullName || "Member").replace(/\s+/g, " ").trim();
+    // Har welcome par naya rule, pichla wala dobara nahi aata.
+    const welcomeRules = [
+      "Respect everyone and keep the vibe clean",
+      "No spam links the bot is watching",
+      "Abuse gets an instant roast reply",
+      "Say hello first then join the fun",
+      "No fighting with admins they run this place",
+      "Keep it funny keep it friendly",
+      "Deleted messages get caught here",
+      "Voice notes and photos are welcome",
+      "One message at a time no flooding",
+      "Help new members like family",
+      "No fake news no drama only bakchodi",
+      "Owner word is final in this group",
+    ];
+    let ruleIdx = Math.floor(Math.random() * welcomeRules.length);
+    if (welcomeRules.length > 1 && ruleIdx === t.lastWelcomeRule) ruleIdx = (ruleIdx + 1) % welcomeRules.length;
+    t.lastWelcomeRule = ruleIdx; save();
+    const greetings = [
+      "You just entered the loudest group on Messenger",
+      "The group was waiting for a new hero",
+      "Fresh face fresh bakchodi lets go",
+      "Welcome to the family make some noise",
+      "Your seat is ready the show starts now",
+    ];
+    const closings = [
+      "Introduce yourself and start the ronak",
+      "Drop a hello and claim your place",
+      "The floor is yours do not stay silent",
+      "Bring your best bakchodi we are ready",
+    ];
+    const msg = t.welcome || pick(greetings);
+    // Professional English design, asal tag pehli line mein poore naam ke saath.
     const body = [
-      "WELCOME @" + name + " ❤️",
+      "@" + name + " ❤️",
+      "🖤🖤🖤 WELCOME 🖤🖤🖤",
       msg,
-      "Group " + groupName,
-      "Members " + members,
-      "Admins " + admins,
-      "Owner " + OWNER_NAME,
-      "Rules " + (t.rules || "izzat karo gali par pelai hogi link mat bhejo"),
-      "Commands ke liye " + prefix() + "help likho",
-      "Dil se welcome hai group mein ronak lagao"
+      "⭐ Group " + groupName,
+      "👥 Members " + members + " Admins " + admins,
+      "👑 Owner " + OWNER_NAME,
+      "📜 Rule of the moment",
+      welcomeRules[ruleIdx],
+      ...(t.rules ? ["📌 Group rule " + t.rules] : []),
+      "🤖 Type " + prefix() + "help for all commands",
+      pick(closings) + " 🔥",
     ].join("\n");
     const mentions = [{ id: String(part.userFbId), tag: "@" + name, fromIndex: body.indexOf("@" + name) }];
     if (t.welcomeCard === false) {
@@ -1762,6 +1864,7 @@ async function handleLeave(api, event, botId) {
     if (OWNER_ID) await sendLines(api, OWNER_ID, "NOTEX BOT ALERT\nBot group se remove kar diya gaya hai\nGroup ID " + event.threadID + (remover ? "\nRemove karne wala ID " + remover : "") + "\nBot khud wapis nahi aa sakta owner dobara add karega");
     return;
   }
+  if (String(leftId) === OWNER_ID) { await sendOwnerGuard(api, event.threadID); return; }
   const info = await new Promise((resolve) => { try { api.getUserInfo(String(leftId), (e, i) => resolve(e ? null : i)); } catch { resolve(null); } });
   const fullName = (info && info[leftId] && info[leftId].name) || "banda";
   const name = fullName.split(" ")[0];
@@ -1987,7 +2090,7 @@ cmd("setlang", "group", "bot ki zubaan ur ya en", (ctx) => {
   const lang = (ctx.args[0] || "").toLowerCase();
   if (lang !== "ur" && lang !== "en") return ctx.send("Bhai ur ya en likho, jaise " + prefix() + "setlang ur");
   threadDefaultsExtra(thread(ctx.threadId)).lang = lang; save();
-  ctx.send(lang === "ur" ? "Zubaan Roman Urdu lag gayi bhai." : "Language set to English bhai, replies Roman Urdu mein hi aayenge.");
+  ctx.send("Language is English. Command replies and AI chat will stay in English. Galian, bakchodi and shayari stay desi.");
 }, { admin: true });
 cmd("setleave", "group", "jaane wale ka message lagao", (ctx) => {
   threadDefaultsExtra(thread(ctx.threadId)).leaveMsg = ctx.argText; save();
@@ -2395,12 +2498,13 @@ cmd("quiztop", "fun", "quiz points ki list", async (ctx) => {
 const heavy = require("./heavy").registerHeavy({ cmd, prefix, replyImageUrl, loadCardLib, sendBufferAttachment });
 const games = require("./games").registerGames({ cmd, prefix, thread, user, save, getUserNames,
   sendRelationship, sendSentences, sendBufferAttachment, truths, dares, quizQuestions,
-  pick, rnd, money, fetchJson, sendMeme, commands });
+  pick, rnd, money, fetchJson, sendMeme, commands, ownerId: OWNER_ID });
 const advanced = require("./advanced").registerAdvanced({ cmd, prefix, thread, user, save,
   getUserNames, fetchJson, replyImageUrl, isAdmin, OWNER_NAME, money, pick, rnd });
 const funpack = require("./funpack").registerFunpack({ cmd, prefix, thread, user, save,
   getUserNames, fetchJson, replyImageUrl, sendBufferAttachment, loadCardLib,
-  pick, rnd, money, pelTextLang, detectGender, mentionPelSend, commands });
+  pick, rnd, money, pelTextLang, detectGender, mentionPelSend, commands,
+  ownerId: OWNER_ID, ownerGuardText: OWNER_GUARD_TEXT });
 const bakchodi = require("./bakchodi").registerBakchodi({ cmd, pick, sendRomanticAnime });
 const watchpack = require("./watchpack").registerWatch({ cmd, prefix, thread, save,
   getUserNames, sendLines, sendSentences, sendPelLines, pelTextLang, detectGender,
@@ -2482,6 +2586,14 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
     if (!isOwner(senderId) && tGate.suspended[senderId] && Date.now() < tGate.suspended[senderId]) return;
     const lowBody = body.toLowerCase();
     const isTrigger = triggerWords.some((w) => (" " + lowBody + " ").includes(w)) || langpel.isAbuseText(body);
+    // Owner protection: koi owner ko mention/reply/naam se gali de to
+    // pelai nahi, sirf he's the Owner. Owner khud gali de to bot chup,
+    // apne owner ko kabhi nahi pelega. Command owner khud chala sakta hai.
+    if (!isOwner(senderId) && isTrigger &&
+        (ownerMentioned(event) || ownerReplied(event) || ownerNameInText(body))) {
+      return sendOwnerGuard(api, threadId);
+    }
+    if (isOwner(senderId) && isTrigger && !body.startsWith(prefix())) return;
     if (senderId === OWNER_ID) react(api, event, "🖤");
     else if (isTrigger) react(api, event, pick(["😡", "🤬"]));
     else if (body.startsWith(prefix())) react(api, event, "👍");
@@ -2495,10 +2607,14 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
     save();
 
     const send = (msg) => sendLines(api, threadId, msg);
-    let senderName = watchpack.firstName(event.senderName);
-    if (senderName === "Member") {
-      const names = await getUserNames(api, [senderId]);
-      senderName = watchpack.firstName(names[senderId]);
+    const sendRaw = (msg) => sendLines(api, threadId, msg, true);
+    let senderName = watchpack.fullName(event.senderName);
+    if (senderName === "Member" || !senderName.includes(" ")) {
+      if (!nameCache.has(senderId)) {
+        const names = await getUserNames(api, [senderId]);
+        nameCache.set(senderId, watchpack.fullName(names[senderId]));
+      }
+      if (nameCache.get(senderId) !== "Member") senderName = nameCache.get(senderId);
     }
     advanced.record(threadId, senderName, body);
     advanced.tick({ api, threadId, senderId, send });
@@ -2507,7 +2623,7 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
       [{ id: senderId, tag: "@" + senderName, fromIndex: 0 }],
       "@" + senderName + " slowmode laga hai bhai " + slowWait + " second ruk kar message karo");
     const tNow = thread(threadId);
-    const pelSender = () => sendPelLines(api, threadId, [{ id: senderId, tag: "@" + senderName, fromIndex: 0 }], "@" + senderName + " " + pelTextLang(detectGender(senderName, body), langpel.detectLang(body)));
+    const pelSender = () => sendPelLines(api, threadId, [{ id: senderId, tag: "@" + senderName, fromIndex: 0 }], "@" + senderName + " " + pelTextLang(detectGender(senderName, body), /[\u0600-\u06FF]/.test(body) ? "urdu" : "roman"));
     const warnStrike = async (reason) => {
       tNow.strikes[senderId] = (tNow.strikes[senderId] || 0) + 1; save();
       try { if (api.unsendMessage && event.messageID) api.unsendMessage(event.messageID, () => {}); } catch {}
@@ -2542,11 +2658,11 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
     if (!body.startsWith(prefix())) {
       const selectionNumber = heavy.parseSelectionNumber(body);
       if (selectionNumber) {
-        const selCtx = { api, event, botId, senderId, threadId, send, args: [], argText: body, mentionId: null, mentionName: null };
+        const selCtx = { api, event, botId, senderId, threadId, send, sendRaw, args: [], argText: body, mentionId: null, mentionName: null };
         if (await heavy.handleSelection(selCtx, body)) return;
       }
       {
-        const gameCtx = { api, event, botId, senderId, threadId, send, args: [], argText: body, mentionId: null, mentionName: null };
+        const gameCtx = { api, event, botId, senderId, threadId, send, sendRaw, args: [], argText: body, mentionId: null, mentionName: null };
         if (await games.handlePlain(gameCtx, body)) return;
       }
       if (fightThreads.has(String(threadId)) && senderId !== OWNER_ID) return pelSender();
@@ -2554,7 +2670,7 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
       if (triggerWords.some((w) => low.includes(w)) || langpel.isAbuseText(body)) return pelSender();
       const tExtra = threadDefaultsExtra(tNow);
       const shortcutHit = tExtra.shortcuts[body.toLowerCase()];
-      if (shortcutHit) return sendSentences(api, threadId, null, shortcutHit);
+      if (shortcutHit) return sendSentences(api, threadId, null, shortcutHit, true);
       if (tExtra.autolink && /https?:\/\//.test(body) && /(youtube\.com|youtu\.be|tiktok\.com)/.test(body)) {
         const link = (body.match(/https?:\/\/\S+/) || [])[0];
         try {
@@ -2569,7 +2685,7 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
       }
       const learned = tNow.autoreplies[body.toLowerCase()] ||
         Object.entries(tNow.autoreplies).find(([q]) => low.includes(" " + q + " ") || low.trim() === q)?.[1];
-      if (learned) return sendSentences(api, threadId, null, learned);
+      if (learned) return sendSentences(api, threadId, null, learned, true);
       const greeting = heavy.greetingReply(body, threadId);
       if (greeting) return sendSentences(api, threadId,
         [{ id: senderId, tag: "@" + senderName, fromIndex: 0 }],
@@ -2596,6 +2712,10 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
     const command = commands[name];
     if (!command) return;
     if (thread(threadId).muted && !["unmute", "on", "off", "reset", "restart"].includes(name)) return;
+    // Gandi command owner par block, achi command owner par sab de sakte hain.
+    if (!isOwner(senderId) && ownerDirtyCommand(name, event, parts.slice(1).join(" "))) {
+      return sendOwnerGuard(api, threadId);
+    }
     if (db.banned.includes(senderId) && !isOwner(senderId)) return send("Bhai tum bot se ban ho, owner se baat karo.");
     if (command.owner && !isOwner(senderId)) return send("Bhai ye command sirf owner " + OWNER_NAME + " chala sakta hai.");
     if (command.admin && !isAdmin(senderId)) return send("Bhai ye command sirf admin ke liye hai.");
@@ -2603,9 +2723,9 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
     const mentions = event.mentions || {};
     const mentionId = Object.keys(mentions)[0] ? String(Object.keys(mentions)[0]) : null;
     const ctx = {
-      api, event, botId, senderId, threadId, send,
+      api, event, botId, senderId, threadId, send, sendRaw,
       args: parts.slice(1), argText: parts.slice(1).join(" "),
-      mentionId, mentionName: mentionId ? String(mentions[mentionId]).replace(/^@/, "").split(" ")[0] : null,
+      mentionId, mentionName: mentionId ? String(mentions[mentionId]).replace(/^@/, "").trim() : null,
     };
     stats.commands++;
     try { await command.handler(ctx); }
@@ -2613,4 +2733,4 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
   });
 });
 
-module.exports = { commands, db, user, thread, helpText, detectGender, pelText, VERSION, handleWelcome, handleLeave, sendShadi, sendDivorce, sendBabyCard, sendTitleCard, sendRomanticAnime, animeGifUrl, fightThreads, spamTrack, spamMuted, makeRelationshipCard, makeSingleCard, makeFuckCard, relationshipPercent, quizQuestions, dailyQuizState, safeCalc, threadDefaultsExtra, sendLines, sendSentences, sendPelLines, bi, si, stripPunctuation, styleMessage, heavy, games, advanced, funpack, bakchodi, pelMale, pelFemale, pelCombinations, pelMessage, pelGenerate, sendBufferAttachment, langpel, pelTextLang, pelLangFromArg, watchpack };
+module.exports = { commands, db, user, thread, helpText, detectGender, pelText, VERSION, OWNER_ID, OWNER_GUARD_TEXT, OWNER_DIRTY_COMMANDS, ownerMentioned, ownerReplied, ownerTargeted, ownerDirtyCommand, isAbuseText, sendOwnerGuard, handleWelcome, handleLeave, sendShadi, sendDivorce, sendBabyCard, sendTitleCard, sendRomanticAnime, animeGifUrl, fightThreads, spamTrack, spamMuted, makeRelationshipCard, makeSingleCard, makeFuckCard, relationshipPercent, quizQuestions, dailyQuizState, safeCalc, threadDefaultsExtra, sendLines, sendSentences, sendPelLines, bi, si, stripPunctuation, styleMessage, heavy, games, advanced, funpack, bakchodi, pelMale, pelFemale, pelCombinations, pelMessage, pelGenerate, sendBufferAttachment, langpel, pelTextLang, pelLangFromArg, watchpack };

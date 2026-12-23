@@ -231,7 +231,7 @@ function registerBakchodi(deps) {
       } else {
         body = title + "\n" + line;
       }
-      await sendRomanticAnime(ctx, cats, body, mentions);
+      await sendRomanticAnime(ctx, cats, body, mentions, true);
     });
   }
 

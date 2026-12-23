@@ -1,4 +1,4 @@
-// NOTEX BOT watch pack v4.0.0
+// NOTEX BOT watch pack v4.5.0
 // Anti delete, edit detect, voice gali Hindi jawab, screenshot roast,
 // DP change alert, nickname change alert, group photo change alert.
 // Koi eval nahi, koi shell nahi, sirf free bina key endpoints.
@@ -14,18 +14,24 @@ const VISION_MODELS = [
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
 ];
 const roastLines = [
-  "ye screenshot dekh ke lagta hai dimagh bhi screenshot mein hi reh gaya hai asal banda gayab hai",
-  "is screenshot wali harkat par group hans raha hai aur banda khud ko hero samajh raha hai",
-  "screenshot itna purana lagta hai jaise gallery se nikaal kar izzat bachane ki koshish ho rahi ho",
-  "ye chat dekh kar samajh aa gaya baatein bari hain aur auqaat screenshot jitni chhoti hai",
-  "screenshot mein jo akad hai asal zindagi mein wohi banda sab se pehle bhaagta hai",
-  "is screenshot ko dekh ke lagta hai banda type karte waqt bhi so raha tha",
+  "this screenshot looks like the brain stayed in the screenshot and the person vanished",
+  "the group is laughing at this screenshot move and the hero still thinks he won",
+  "this screenshot looks so old it feels like it came from the gallery to save pride",
+  "big talks in this chat and confidence smaller than the screenshot",
+  "the attitude in the screenshot runs first in real life",
+  "looking at this screenshot it feels like he was sleeping while typing",
 ];
 
 function firstName(name) {
   const clean = String(name || "").replace(/^@/, "").trim();
   if (!clean || /^bhai$/i.test(clean)) return "Member";
   return clean.split(/\s+/)[0];
+}
+// Asal Facebook tag ke liye poora naam lazmi hai, sirf pehla naam tag nahi banta.
+function fullName(name) {
+  const clean = String(name || "").replace(/^@/, "").replace(/\s+/g, " ").trim();
+  if (!clean || /^bhai$/i.test(clean)) return "Member";
+  return clean;
 }
 function attachmentKind(event) {
   const atts = event.attachments || [];
@@ -52,7 +58,7 @@ function cacheMessage(event) {
   const row = {
     threadId: String(event.threadID || ""),
     senderId: String(event.senderID || ""),
-    name: firstName(event.senderName),
+    name: fullName(event.senderName),
     body: String(event.body || "").slice(0, 1000),
     kind: attachmentKind(event),
     at: Date.now(),
@@ -79,52 +85,70 @@ function registerWatch(deps) {
     return t;
   }
   async function nameOf(api, id, fallback) {
-    if (fallback && fallback !== "Member") return firstName(fallback);
+    if (fallback && fallback !== "Member" && String(fallback).includes(" ")) return fullName(fallback);
     if (!id) return "Member";
     const names = await getUserNames(api, [String(id)]);
-    return firstName(names[String(id)]);
+    return fullName(names[String(id)]);
   }
   function mention(api, threadId, id, name, text) {
-    const tag = "@" + firstName(name);
+    const tag = "@" + fullName(name);
     return sendSentences(api, threadId,
       id ? [{ id: String(id), tag, fromIndex: 0 }] : null, tag + " " + text);
   }
 
   // ---------- anti delete / edit ----------
+  const caughtLines = ["Caught you", "I saw it", "Nice try", "Too late", "Everyone saw it"];
+  async function deletedCard(api, senderId, name) {
+    const info = await new Promise((r) => {
+      try { api.getUserInfo([String(senderId)], (e, i) => r(e ? null : i)); } catch { r(null); }
+    });
+    const u = (info && info[String(senderId)]) || {};
+    const dp = u.thumbSrc || u.profileUrl || u.photoUrl || null;
+    return makeSingleCard({ title: "DELETED", name, dp, id: senderId, style: "profile",
+      lines: ["Status: " + pick(caughtLines), "Seen: By NOTEX"], accent: 0xff2e63ff });
+  }
   async function handleUnsend(api, event, botId) {
     const threadId = event.threadID;
     const senderId = String(event.senderID || "");
     if (!threadId || senderId === String(botId)) return false;
+    if (ownerId && senderId === String(ownerId)) {
+      msgCache.delete(String(event.messageID || ""));
+      return true; // owner ka deleted message kabhi expose nahi hoga
+    }
     if (thread(threadId).botOn === false) return false;
     const cached = msgCache.get(String(event.messageID || ""));
     if (cached) msgCache.delete(String(event.messageID));
     const t = tdata(threadId);
     const name = await nameOf(api, senderId, cached && cached.name);
-    const what = cached
-      ? (cached.body ? "message delete kiya hai jo ye tha " + cached.body.slice(0, 300)
-        : cached.kind + " delete kiya hai")
-      : "message delete kiya hai";
-    t.lastDeleted = { name, body: cached ? cached.body : "", kind: cached ? cached.kind : "message", at: Date.now() };
+    const shown = cached && cached.body ? cached.body.slice(0, 160)
+      : cached ? cached.kind : "message";
+    t.lastDeleted = { name, senderId, body: cached ? cached.body : "", kind: cached ? cached.kind : "message", at: Date.now() };
     save();
     if (!t.antidelete) return true;
-    await mention(api, threadId, senderId, name,
-      what + " pakra gaya hai delete karke bhi chhupa nahi saka sab ne dekh liya hai");
+    const line = "@" + name + " deleted message: " + shown;
+    try {
+      const png = await deletedCard(api, senderId, name);
+      await sendBufferAttachment({ api, threadId }, png, ".png", line,
+        [{ id: String(senderId), tag: "@" + name, fromIndex: 0 }]);
+    } catch {
+      await mention(api, threadId, senderId, name, "deleted message: " + shown);
+    }
     return true;
   }
   async function handleEdit(api, event, botId) {
     const threadId = event.threadID;
     const senderId = String(event.senderID || "");
     if (!threadId || senderId === String(botId)) return false;
+    if (ownerId && senderId === String(ownerId)) return true; // owner ka edit expose nahi
     if (thread(threadId).botOn === false) return false;
     const cached = msgCache.get(String(event.messageID || ""));
-    const newBody = String(event.body || event.newBody || event.editedBody || "").slice(0, 300);
+    const oldBody = cached ? String(cached.body || "").slice(0, 120) : "";
+    const newBody = String(event.body || event.newBody || event.editedBody || "").slice(0, 120);
     const name = await nameOf(api, senderId, cached && cached.name);
     if (cached && newBody) { cached.body = newBody; cached.at = Date.now(); }
     if (!tdata(threadId).antidelete) return true;
     await mention(api, threadId, senderId, name,
-      "message edit kiya hai pakra gaya hai" +
-      (cached && cached.body ? " pehle ye tha " + cached.body.slice(0, 200) : "") +
-      (newBody ? " ab ye kar diya hai " + newBody : ""));
+      "edited message" + (oldBody ? ": " + oldBody : "") + (newBody ? " to " + newBody : ""));
     return true;
   }
 
@@ -141,21 +165,21 @@ function registerWatch(deps) {
     const actorId = String(event.author || data.actorFbId || data.actorId || data.adminId || "");
     const targetId = String(data.participant_id || data.participantId || data.targetId || data.userId || "");
     const actor = actorId && actorId !== String(botId) ? await nameOf(api, actorId) : "";
-    const by = actor ? " " + actor + " ne kiya hai" : "";
+    const by = actor ? " by " + actor : "";
     if (type === "log:thread-image") {
-      await sendLines(api, threadId, "GROUP PHOTO ALERT group ki DP photo badal gayi hai" + by + " sab dekh lo nayi photo lag gayi hai");
+      await sendLines(api, threadId, "GROUP PHOTO ALERT group photo changed" + by);
     } else if (type === "log:user-nickname") {
-      const target = targetId ? await nameOf(api, targetId) : "kisi";
+      const target = targetId ? await nameOf(api, targetId) : "Member";
       const nick = String(data.nickname || data.newNickname || "").slice(0, 60);
       await mention(api, threadId, targetId || actorId, target,
-        "ka nickname badal gaya hai" + (nick ? " naya nickname " + nick + " hai" : "") + by + " pakra gaya hai");
+        "nickname changed" + (nick ? " to " + nick : "") + by);
     } else if (type === "log:thread-name") {
       const title = String(data.name || data.title || data.newName || "").slice(0, 80);
-      await sendLines(api, threadId, "GROUP NAME ALERT group ka naam badal gaya hai" + (title ? " naya naam " + title + " hai" : "") + by);
+      await sendLines(api, threadId, "GROUP NAME ALERT group name changed" + (title ? " to " + title : "") + by);
     } else if (type === "log:thread-icon") {
-      await sendLines(api, threadId, "GROUP EMOJI ALERT group ka emoji badal gaya hai" + by);
+      await sendLines(api, threadId, "GROUP EMOJI ALERT group emoji changed" + by);
     } else if (type === "log:thread-color") {
-      await sendLines(api, threadId, "GROUP COLOR ALERT group ka rang badal gaya hai" + by);
+      await sendLines(api, threadId, "GROUP COLOR ALERT group color changed" + by);
     } else {
       return false;
     }
@@ -187,9 +211,9 @@ function registerWatch(deps) {
           if (!pic) continue;
           if (snap[id] && snap[id] !== pic) {
             changed = true;
-            const name = firstName(u.name);
+            const name = fullName(u.name);
             await mention(api, threadId, id, name,
-              "ne DP badal li hai nayi profile photo lag gayi hai sab dekh lo");
+              "changed DP, new profile photo is up");
           }
           if (snap[id] !== pic) { snap[id] = pic; changed = true; }
         }
@@ -236,7 +260,8 @@ function registerWatch(deps) {
       const buf = Buffer.from(await r.arrayBuffer());
       if (buf.length < 1000) throw new Error("chhoti file");
       await sendBufferAttachment({ api, threadId }, buf, ".mp3",
-        "@" + name + " voice ka jawab voice mein sun lo");
+        "@" + name + " voice reply is here",
+        [{ id: String(senderId), tag: "@" + name, fromIndex: 0 }]);
       return true;
     } catch {
       await sendPelLines(api, threadId,
@@ -258,6 +283,13 @@ function registerWatch(deps) {
     try { transcript = await transcribe(url); } catch { transcript = ""; }
     const abusive = transcript && (langpel.isAbuseText(transcript) ||
       (isTriggerText && isTriggerText(transcript)));
+    const ownerMentioned = (event.mentions &&
+      Object.keys(event.mentions).map(String).includes(String(ownerId || ""))) ||
+      /\b(salman|notex)\b/i.test(transcript || "");
+    if (abusive && ownerMentioned) {
+      try { api.sendMessage("he's the Owner", threadId, () => {}); } catch {}
+      return true;
+    }
     if (abusive || (opts && opts.fight)) {
       await hindiVoicePel(api, threadId, senderId, name, detectGender(name, transcript));
     }
@@ -267,7 +299,7 @@ function registerWatch(deps) {
   // ---------- screenshot roast ----------
   async function screenshotRoast(ctx) {
     const url = replyImageUrl(ctx);
-    if (!url) return ctx.send("Screenshot par reply karke " + prefix() + "screenshotroast likho");
+    if (!url) return ctx.send("Reply to a screenshot and write " + prefix() + "screenshotroast");
     const name = await nameOf(ctx.api, ctx.senderId, ctx.event && ctx.event.senderName);
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { "User-Agent": "NOTEX-BOT/4.0" } });
@@ -283,7 +315,7 @@ function registerWatch(deps) {
             method: "POST",
             headers: { "Content-Type": "application/json", "User-Agent": "NOTEX-BOT/4.0 (Messenger bot)" },
             body: JSON.stringify({ model, messages: [{ role: "user", content: [
-              { type: "text", text: "is screenshot ko dekh kar Roman Urdu mein ek paragraph sakht funny roast karo screenshot mein jo dikha usi par baat karo naam " + name + " hai bhai lafz mat likho punctuation mat lagao" },
+              { type: "text", text: "Look at this screenshot and roast it in one short funny English paragraph. Talk about what is shown. Name is " + name + ". Do not write the word bhai. No punctuation." },
               { type: "image_url", image_url: { url: uri } },
             ] }] }),
           });
@@ -306,26 +338,55 @@ function registerWatch(deps) {
       const t = tdata(ctx.threadId);
       const sub = (ctx.args[0] || "").toLowerCase();
       if (sub !== "on" && sub !== "off") {
-        return ctx.send(label + " " + (t[key] ? "ON" : "OFF") + " hai " + prefix() + name + " on ya off likho");
+        return ctx.send(label + " is " + (t[key] ? "ON" : "OFF") + ". Write " + prefix() + name + " on or off");
       }
       t[key] = sub === "on"; save();
-      ctx.send(label + " " + (t[key] ? "ON" : "OFF") + " ho gaya hai");
+      ctx.send(label + " is now " + (t[key] ? "ON" : "OFF"));
     }, { admin: true });
   }
   toggle("antidelete", "antidelete", "Anti delete");
-  toggle("voicegali", "voiceGali", "Voice gali jawab");
+  toggle("voicegali", "voiceGali", "Voice gali reply");
   toggle("groupalert", "groupAlert", "Group alert");
   toggle("dpwatch", "dpWatch", "DP watch");
-  cmd("deleted", "group", "aakhri delete message dekho", (ctx) => {
+  cmd("deleted", "group", "last deleted message", (ctx) => {
     const last = tdata(ctx.threadId).lastDeleted;
-    if (!last) return ctx.send("Abhi tak koi message delete nahi pakra gaya hai");
-    ctx.send("Aakhri delete " + last.name + " ne kiya tha " +
-      (last.body ? "message ye tha " + last.body.slice(0, 300) : last.kind + " tha"));
+    if (last && ownerId && String(last.senderId || "") === String(ownerId) &&
+        String(ctx.senderId) !== String(ownerId)) {
+      try { ctx.api.sendMessage("he's the Owner", ctx.threadId, () => {}); } catch {}
+      return;
+    }
+    if (!last) return ctx.send("No deleted message caught yet");
+    ctx.send("Last deleted by " + last.name + ": " +
+      (last.body ? last.body.slice(0, 300) : last.kind));
+  });
+  cmd("caught", "group", "last deleted card again", async (ctx) => {
+    const last = tdata(ctx.threadId).lastDeleted;
+    if (last && ownerId && String(last.senderId || "") === String(ownerId) &&
+        String(ctx.senderId) !== String(ownerId)) {
+      try { ctx.api.sendMessage("he's the Owner", ctx.threadId, () => {}); } catch {}
+      return;
+    }
+    if (!last) return ctx.send("No deleted message caught yet");
+    const line = last.name + " deleted message: " + (last.body ? last.body.slice(0, 160) : last.kind);
+    try {
+      const png = await makeSingleCard({ title: "DELETED", name: last.name, dp: null, style: "profile",
+        lines: ["Status: " + pick(caughtLines), "Seen: By NOTEX"], accent: 0xff2e63ff });
+      await sendBufferAttachment(ctx, png, ".png", line);
+    } catch { ctx.send(line); }
+  });
+  cmd("power", "info", "bot power status", (ctx) => {
+    const t = tdata(ctx.threadId);
+    ctx.send(["NOTEX BOT POWER", "English replies ON", "AI chat English ON",
+      "Anti delete " + (t.antidelete ? "ON" : "OFF"),
+      "Voice gali reply " + (t.voiceGali ? "ON" : "OFF"),
+      "Group alert " + (t.groupAlert ? "ON" : "OFF"),
+      "DP watch " + (t.dpWatch ? "ON" : "OFF"),
+      "Galian desi, bakchodi desi, shayari desi"].join("\n"));
   });
   // ---------- photo meme ----------
-  const memeLines = ["ye shakl dekh ke group hans pada","hero banne chala tha meme ban gaya",
-    "DP wali akad asal mein gayab hai","ye photo hi poora roast hai","camera bhi sharma gaya hoga",
-    "style zero confidence full","ye wala scene dobara nahi hoga","group ka naya meme tayyar hai"];
+  const memeLines = ["this face made the group laugh","came to be a hero became a meme",
+    "DP attitude is missing in real life","this photo is a full roast","even the camera felt shy",
+    "style zero confidence full","this scene will not repeat","new group meme is ready"];
   async function photoMeme(ctx) {
     const url = replyImageUrl(ctx);
     if (!url) return ctx.send("Photo par reply karke " + prefix() + "photomeme likho");
@@ -349,8 +410,8 @@ function registerWatch(deps) {
   cmd("memephoto", "media", "photomeme ka doosra naam", photoMeme);
 
   // ---------- naam poster ----------
-  const posterTitles = ["GROUP KA DON","MEME KING","BAKCHODI BADSHAAH","CHAT KA SHER",
-    "PELAI SE BACH KE","GROUP KI SHAAN","ONLINE REHNE WALA","ROAST KA SHIKAAR"];
+  const posterTitles = ["GROUP DON","MEME KING","BAKCHODI KING","CHAT LION",
+    "ROAST SURVIVOR","GROUP PRIDE","ALWAYS ONLINE","ROAST TARGET"];
   async function naamPoster(ctx) {
     const id = String(ctx.mentionId || ctx.senderId);
     const info = await new Promise((r) => {
@@ -360,9 +421,9 @@ function registerWatch(deps) {
     const name = u.name || ctx.mentionName || "Member";
     const dp = u.thumbSrc || u.profileUrl || u.photoUrl || null;
     try {
-      const png = await makeSingleCard({ title: "NAAM POSTER", name, dp,
+      const png = await makeSingleCard({ title: "NAME POSTER", name, dp,
         lines: [pick(posterTitles), "NOTEX BOT"], accent: 0xff2e63ff });
-      await sendBufferAttachment(ctx, png, ".png", "@" + firstName(name) + " ka naam poster tayyar hai");
+      await sendBufferAttachment(ctx, png, ".png", "@" + fullName(name) + " your name poster is ready", [{ id, tag: "@" + fullName(name), fromIndex: 0 }]);
     } catch { ctx.send("Poster nahi ban saka dobara try karo"); }
   }
   cmd("poster", "media", "@banda ka naam poster banao", naamPoster);
@@ -379,6 +440,7 @@ function registerWatch(deps) {
   cmd("voiceroast", "fun", "@banda ko Hindi voice mein roast sunao", async (ctx) => {
     if (!ctx.mentionId) return ctx.send("Banda mention karo jaise " + prefix() + "voiceroast @banda");
     const name = firstName(ctx.mentionName);
+    const tagName = fullName(ctx.mentionName);
     const text = (name + " " + pick(voiceRoasts)).slice(0, 175);
     try {
       const r = await fetch("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=hi&q=" +
@@ -387,7 +449,7 @@ function registerWatch(deps) {
       if (!r.ok) throw new Error("tts");
       const buf = Buffer.from(await r.arrayBuffer());
       if (buf.length < 1000) throw new Error("chhoti file");
-      await sendBufferAttachment(ctx, buf, ".mp3", "@" + name + " voice roast sun lo");
+      await sendBufferAttachment(ctx, buf, ".mp3", "@" + tagName + " listen to your voice roast", [{ id: String(ctx.mentionId), tag: "@" + tagName, fromIndex: 0 }]);
     } catch { ctx.send("Voice roast nahi ban saka dobara try karo"); }
   });
 
@@ -456,7 +518,7 @@ function registerWatch(deps) {
   cmd("ssroast", "fun", "screenshot roast ka short naam", screenshotRoast);
 
   return { cacheMessage, handleUnsend, handleEdit, handleLogAlert, handleVoice,
-    startDpWatch, checkDpOnce, msgCache, firstName, attachmentKind, audioUrl, tdata, noteWarMessage };
+    startDpWatch, checkDpOnce, msgCache, firstName, fullName, attachmentKind, audioUrl, tdata, noteWarMessage };
 }
 
-module.exports = { registerWatch, cacheMessage, msgCache, firstName, attachmentKind, audioUrl };
+module.exports = { registerWatch, cacheMessage, msgCache, firstName, fullName, attachmentKind, audioUrl };

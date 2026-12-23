@@ -5,7 +5,9 @@
 function registerGames(deps) {
   const { cmd, prefix, thread, user, save, getUserNames, sendRelationship,
     sendSentences, sendBufferAttachment, truths, dares, quizQuestions,
-    pick, rnd, money, fetchJson, sendMeme } = deps;
+    pick, rnd, money, fetchJson, sendMeme, ownerId } = deps;
+  const OWNER_ID = String(ownerId || "");
+  const isOwnerId = (id) => !!OWNER_ID && String(id) === OWNER_ID;
   const timers = new Map();
 
   const roastLines = [
@@ -46,12 +48,14 @@ function registerGames(deps) {
     for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
     return h;
   }
-  async function members(ctx) {
+  async function members(ctx, excludeOwner) {
     const info = await new Promise((resolve) => {
       try { ctx.api.getThreadInfo(ctx.threadId, (e, i) => resolve(e ? null : i)); }
       catch { resolve(null); }
     });
-    return ((info && info.participantIDs) || []).map(String).filter((id) => id !== ctx.botId);
+    return ((info && info.participantIDs) || []).map(String)
+      .filter((id) => id !== ctx.botId &&
+        !(excludeOwner && !isOwnerId(ctx.senderId) && isOwnerId(id)));
   }
   function shuffled(ids) {
     const arr = ids.slice();
@@ -61,8 +65,8 @@ function registerGames(deps) {
     }
     return arr;
   }
-  async function twoMembers(ctx) {
-    const ids = await members(ctx);
+  async function twoMembers(ctx, excludeOwner) {
+    const ids = await members(ctx, excludeOwner);
     if (ids.length < 2) return null;
     return shuffled(ids).slice(0, 2);
   }
@@ -77,8 +81,8 @@ function registerGames(deps) {
   }
   async function mentionPair(ctx, id1, id2, text) {
     const names = await getUserNames(ctx.api, [id1, id2]);
-    const tag1 = "@" + String(names[id1]).split(" ")[0];
-    const tag2 = "@" + String(names[id2]).split(" ")[0];
+    const tag1 = "@" + String(names[id1]);
+    const tag2 = "@" + String(names[id2]);
     const body = text.replace("{1}", tag1).replace("{2}", tag2);
     return sendSentences(ctx.api, ctx.threadId, [
       { id: id1, tag: tag1, fromIndex: body.indexOf(tag1) },
@@ -116,7 +120,8 @@ function registerGames(deps) {
     return true;
   }
   async function startBattle(ctx, kind) {
-    const pair = await twoMembers(ctx);
+    // Roast/meme battle gandi cheez hai, random mein owner nahi aayega.
+    const pair = await twoMembers(ctx, true);
     if (!pair) return ctx.send("Bhai ye game group mein chalao jahan kam az kam 2 members hon");
     const g = state(ctx);
     g.battle = { kind, id1: pair[0], id2: pair[1], votes: {}, started: Date.now() };
@@ -156,7 +161,7 @@ function registerGames(deps) {
 
   // ---------- truth dare chain ----------
   async function nextTruthDare(ctx) {
-    const ids = await members(ctx);
+    const ids = await members(ctx, true);
     if (!ids.length) return ctx.send("Bhai ye game group mein chalao");
     const g = state(ctx);
     if (!g.tdChain) g.tdChain = { round: 0, scores: {} };
@@ -166,7 +171,7 @@ function registerGames(deps) {
     g.tdChain.current = target;
     save();
     const names = await getUserNames(ctx.api, [target]);
-    const tag = "@" + String(names[target]).split(" ")[0];
+    const tag = "@" + String(names[target]);
     return sendSentences(ctx.api, ctx.threadId, [{ id: target, tag, fromIndex: 0 }],
       tag + " TRUTH DARE CHAIN round " + g.tdChain.round + "\n" +
       (isTruth ? "Truth " + pick(truths) : "Dare " + pick(dares)) +
@@ -275,7 +280,7 @@ function registerGames(deps) {
     user(winner).balance += 1000;
     save();
     const names = await getUserNames(ctx.api, [winner]);
-    const tag = "@" + String(names[winner]).split(" ")[0];
+    const tag = "@" + String(names[winner]);
     return sendSentences(ctx.api, ctx.threadId, [{ id: winner, tag, fromIndex: 0 }],
       tag + " LUCKY DRAW jeet gaye bhai\nInaam " + money(1000) + " tumhare balance mein aa gaya");
   }
