@@ -117,7 +117,7 @@ function registerFunpack(deps) {
     const name = ctx.mentionName || "banda";
     const text = (name + " oye " + pelTextLang(detectGender(name, ctx.argText), "punjabi")).slice(0, 175);
     try {
-      const r = await fetch("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ur&q=" + encodeURIComponent(text),
+      const r = await fetch("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=hi&q=" + encodeURIComponent(text),
         { signal: AbortSignal.timeout(20000), headers: { "User-Agent": "Mozilla/5.0" } });
       if (!r.ok) throw new Error("tts");
       const buf = Buffer.from(await r.arrayBuffer());

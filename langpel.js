@@ -113,6 +113,15 @@ function romanPelText(gender) {
   return romanGenerate(key);
 }
 
+urduAbuseWords.push("مادر چود","بہن چود","حرامزادہ","کنجری کے بچے","گشتی کے پتر","پھدی کے","لنڈ کے","چوت کے","گانڈ کے","بھوسڑی کے","کتے کے بچے","سور کے بچے","رنڈی کے بچے","دلال کے بچے","بے غیرت کے بچے","ذلیل کے بچے","لعنت کے مارے","گٹر کے کیڑے","نالے کے کیڑے","کچرے کے بادشاہ","بدبو کے مارے","رسوا","تماشا","بے عزت","نامرد","پھٹو","ڈرپوک","بھگوڑا","مکار","فتنہ","بدبخت","بدتمیز","بدزبان","اکڑو","مغرور","ظالم","ڈاکو","ٹھگ","فراڈی","منافق","چمچا","سانپ","بچھو","کیڑا","مچھر","مکھی");
+punjabiMarkers.push("kanjri deya","gashti deya","phuddi deya","salya","puttra","dhakkana","keereya","badrooha","khopdi","bhonkan","fitneya","choor","raajeya","badshaha","gawara","bachya","bachiye","teri maa di","teri behn di","tera lun","maa di chut","behn di phuddi","screenshot","delete kita","voice note");
+romanMarkers.push("madarchod","bhenchod","behenchod","haramzade","bhosdike","kanjri","gashti","phuddi","phudda","chut","lund","gaand","tatti","maa ki","behn ki","teri maa","teri behn","screenshot","delete kiya","voice note");
+for (const g of [urduGen, romanGen]) {
+  g.titleM.push(...g.titleM.slice(0, 5).map((x) => x + " ruswa"));
+  g.titleF.push(...g.titleF.slice(0, 5).map((x) => x + " ruswa"));
+  g.object.push("screenshot wala mobile", "delete wala message", "voice note wala speaker", "group photo wala frame");
+  g.place.push("screenshot ke saamne", "delete message ke baad", "voice note ke darmiyan", "group photo ke neeche");
+}
 const combinations = (g) => g.titleM.length * g.boastM.length * g.timeScene.length *
   Math.pow(g.relation.length * g.part.length * g.object.length * g.action.length * g.place.length * g.result.length, 2) *
   g.midM.length * g.extra.length * g.closeM.length;

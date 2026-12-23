@@ -8,7 +8,7 @@ const login = require("@nirzon-islam/omega-fca");
 const config = require("./config.json");
 const langpel = require("./langpel");
 
-const VERSION = "3.9.0";
+const VERSION = "4.0.0";
 const OWNER_NAME = config.owner || "𝙉𝙊𝙏𝙀𝙓 🖤";
 const OWNER_ID = String(config.ownerId || "");
 const startTime = Date.now();
@@ -167,6 +167,7 @@ function detectGender(name, extraText) {
   return "male";
 }
 // Maa ya behn sirf ek har paragraph mein, har dafa naya andaaz, chota paragraph
+triggerWords.push("madarchod","bhenchod","behenchod","bhen ke","maa ke","maa ki","behn ki","phuddi","phudda","kanjri","gashti","chut","lund","gaand","tatti","bhosdike","bhosdi ke","haramzade","haramzada","kamine","kutte","kutti","suar ke","randi ke","chinal","dalal","hijre","namard","beghairat","zaleel","kamina","ullu ke","bewakoof","jahil","gawar","nalayak","nikamma","phattu","darpok","bhagoda","chor","jhoota","makkar","fitna","shaitaan","lanat","thoo","bakwas","ghatiya","neech","badmash","lafanga","awara","sharabi","nashedi","tharki","badtameez","badzubaan","akdu","magroor","zalim","daku","thag","fraud","munafiq","chamcha","saamp","bichhu","keeda","machhar","makhi","gandagi","kachra","gutter","naala","badboo","barbaad","tabah","qabar","kafan","janaza","laash","murda","bhoot","chudail","rakshas","haiwaan","janwar","darinda","bhediya","lomdi","bandar","langoor","gadha","ghoda","bhains","bakra","murga","kabootar","kawwa","chuha","pilla","salya","puttra","dhakkana","keereya","badrooha","khopdi","bhonkan","fitneya","choor","raajeya","badshaha","gawara","bachya","bachiye","deya","diya","pain da","kanjri deya","gashti deya","teri maa","teri behn","tera lun","maa chud","behn chud","chutiya","gandu","lodu","jhantu");
 const pelMale = [
 "Oye madarchod teri bakwas sun ke dimagh ghoom gaya hai. Tu gutter ka keeda hai jo har jagah gandagi phelata hai. Apni gaand sambhal ke baith warna pel pel ke tera bhoosa nikaal dunga",
 "Abay bhenchod keyboard ka sher bana phirta hai. Saamne aaye to teri taangein kaanp jayengi aur munh se awaaz nahi niklegi. Chup chaap kone mein ghus ja warna sab ke saamne zaleel kar dunga",
@@ -470,6 +471,15 @@ const pelGen = {
   closeM: ["jaldi likh nahi te agli pelai is ton vi gandi hovegi","dobara bolya te sab de saamne teri izzat utaar dawan ga","auqaat vich reh nahi te roz eh gaaliyan khayenga","samajh aa gayi hai te dafa ho ja ithon","eh aakhri warning hai is ton baad seedhi pelai hovegi","apni hadd vich reh nahi te hadd tor dawan ga","munh band kar nahi te zubaan kheench lawan ga","chup kar ja nahi te group ton bahar sutt ditta jayenga","hun vi na sudhrya te roz tamasha banenga","agli vaari naam le ke pelan ga te group vekhega","teri akad da ilaaj sirf eh pelai hai","samajh ja nahi te har roz eh hi milega"],
   closeF: ["jaldi likh nahi te agli pelai is ton vi gandi hovegi","dobara boli te sab de saamne teri izzat utaar dawan ga","auqaat vich reh nahi te roz eh gaaliyan khayengi","samajh aa gayi hai te dafa ho ja ithon","eh aakhri warning hai is ton baad seedhi pelai hovegi","apni hadd vich reh nahi te hadd tor dawan ga","munh band kar nahi te zubaan kheench lawan ga","chup kar ja nahi te group ton bahar sutt ditti jayengi","hun vi na sudhri te roz tamasha banengi","agli vaari naam le ke pelan ga te group vekhega","teri akad da ilaaj sirf eh pelai hai","samajh ja nahi te har roz eh hi milega"]
 };
+pelGen.titleM.push("naali deya badshaha","gutter deya puttra","kachre deya raajeya","thook deya mareya","laanat deya badbakhta","beizzati deya mareya","tamasha deya badshaha","ruswai deya puttra","gandagi deya keereya","badboo deya raajeya");
+pelGen.titleF.push("naali diye badshahniye","gutter diye dhiye","kachre diye raaniye","thook diye mariye","laanat diye badbakhtiye","beizzati diye mariye","tamasha diye badshahniye","ruswai diye dhiye","gandagi diye keeriye","badboo diye raaniye");
+pelGen.midM.push("teri harkatan dekh ke group wala har banda sir phar lenda hai","tu jithon langda hai othe badboo reh jandi hai","teri gallan vich sach labhna naali vich sona labhan jaisa hai","tu apni beizzati nu vi fakhar samajhda hai","tera har nava din purani zillat ton zyada ganda honda hai","tu dostan vich baith ke vi akela zaleel honda hai","teri soch te zubaan dono gutter vich dubbe hoye ne","tu har vaari haar ke vi akad nahi chhad da");
+pelGen.midF.push("teri harkatan dekh ke group wala har banda sir phar lenda hai","tu jithon langdi hai othe badboo reh jandi hai","teri gallan vich sach labhna naali vich sona labhan jaisa hai","tu apni beizzati nu vi fakhar samajhdi hai","tera har nava din purani zillat ton zyada ganda honda hai","tu dostan vich baith ke vi akeli zaleel hondi hai","teri soch te zubaan dono gutter vich dubbe hoye ne","tu har vaari haar ke vi akad nahi chhad di");
+pelGen.extra.push("teri maa nu mohalle vich ruswa kar dawan ga","teri behn nu group de saamne zaleel kar dawan ga","teri maa di izzat bazaar vich neelaam kar dawan ga","teri behn di akad mitti vich mila dawan ga","teri maa nu tamasha bana ke sab nu hasawan ga","teri behn nu naam le ke pelan ga","teri maa di sharam hawa vich udaa dawan ga","teri behn di gallan sab de saamne khol dawan ga");
+pelGen.closeM.push("hun chup kar nahi te roz naam le ke pelan ga","agli vaari bolya te screenshot la ke ruswa karaan ga","teri akad da ilaaj eh hi pelai hai samajh ja","dobara aaya te group de saamne tamasha banenga");
+pelGen.closeF.push("hun chup kar nahi te roz naam le ke pelan ga","agli vaari boli te screenshot la ke ruswa karaan ga","teri akad da ilaaj eh hi pelai hai samajh ja","dobara aayi te group de saamne tamasha banengi");
+pelGen.object.push("screenshot wala mobile","delete wala message","voice note wala speaker","group photo wala frame","nickname wala board","DP wala poster","chat wala kagaz","mention wala ghanta");
+pelGen.place.push("screenshot de saamne","delete message de baad","voice note de darmiyan","group photo de thalle","nickname de naal","DP de saamne khare ho ke");
 function pelPick(list) { return list[Math.floor(Math.random() * list.length)]; }
 function pelScene(excludeRelation) {
   let relation = pelPick(pelGen.relation);
@@ -624,13 +634,18 @@ async function sendOne(api, threadId, msg, mentions) {
 }
 // Aam replies hamesha ek hi message mein jati hain.
 async function sendLines(api, threadId, msg) { return sendOne(api, threadId, msg, null); }
-async function sendSentences(api, threadId, mentions, text) { return sendOne(api, threadId, text, mentions); }
+async function sendSentences(api, threadId, mentions, text) {
+  const clean = mentions && mentions.length
+    ? String(text || "").replace(/\bbhaiyo\b/gi, "").replace(/\bbhai\b/gi, "").replace(/\s+/g, " ").trim()
+    : text;
+  return sendOne(api, threadId, clean, mentions);
+}
 // Galian ek hi paragraph mein bina lines ke, simple bold, aakhir mein heart.
 async function sendPelLines(api, threadId, mentions, text) {
   const raw = String(text || "").replace(/\s+/g, " ").trim();
   const heart = pick(pelHearts);
   const tag = mentions && mentions[0] && raw.startsWith(mentions[0].tag) ? mentions[0].tag : "";
-  const rest = tag ? raw.slice(tag.length).trim() : raw;
+  const rest = (tag ? raw.slice(tag.length).trim() : raw).replace(/\bbhaiyo\b/gi, "").replace(/\bbhai\b/gi, "").replace(/\s+/g, " ").trim();
   const body = (tag ? tag + " " : "") + styleSegment(rest, bi) + " " + heart;
   await langpel.typingPulse(api, threadId, body, thread(threadId).animation !== false);
   await sendRawOne(api, threadId, body,
@@ -1777,6 +1792,10 @@ function threadDefaultsExtra(t) {
   if (t.protect === undefined) t.protect = false;
   if (t.leaveMsg === undefined) t.leaveMsg = "";
   if (t.lang === undefined) t.lang = "ur";
+  if (t.antidelete === undefined) t.antidelete = true;
+  if (t.voiceGali === undefined) t.voiceGali = true;
+  if (t.groupAlert === undefined) t.groupAlert = true;
+  if (t.dpWatch === undefined) t.dpWatch = false;
   if (!t.aliases || typeof t.aliases !== "object") t.aliases = {};
   if (!t.shortcuts || typeof t.shortcuts !== "object") t.shortcuts = {};
   if (!t.roles || typeof t.roles !== "object") t.roles = {};
@@ -2383,19 +2402,40 @@ const funpack = require("./funpack").registerFunpack({ cmd, prefix, thread, user
   getUserNames, fetchJson, replyImageUrl, sendBufferAttachment, loadCardLib,
   pick, rnd, money, pelTextLang, detectGender, mentionPelSend, commands });
 const bakchodi = require("./bakchodi").registerBakchodi({ cmd, pick, sendRomanticAnime });
+const watchpack = require("./watchpack").registerWatch({ cmd, prefix, thread, save,
+  getUserNames, sendLines, sendSentences, sendPelLines, pelTextLang, detectGender,
+  langpel, fetchJson, sendBufferAttachment, replyImageUrl, db, ownerId: OWNER_ID,
+  loadCardLib, makeSingleCard,
+  isTriggerText: (text) => { const low = " " + String(text || "").toLowerCase() + " ";
+    return triggerWords.some((w) => low.includes(w)) || langpel.isAbuseText(text); } });
 
 if (require.main === module) login({ appState: loadAppState() }, { listenEvents: true, selfListen: false, autoReconnect: true }, (error, api) => {
   if (error) { console.error("Login fail ho gaya:", error && error.message ? error.message : error); return; }
   const botId = String(api.getCurrentUserID());
   const seenEvents = new Map();
   console.log("NOTEX BOT v" + VERSION + " online hai. Bot ID:", botId, "| Commands:", Object.keys(commands).length);
+  watchpack.startDpWatch(api);
 
   api.listenMqtt(async (listenError, event) => {
     if (listenError) { console.error("Sunne mein masla:", listenError.message || listenError); return; }
     if (!event) return;
 
+    if (event.type === "message_unsend") {
+      try { await watchpack.handleUnsend(api, event, botId); }
+      catch (e) { console.error("Anti delete mein masla:", e.message || e); }
+      return;
+    }
+    if (event.type === "message_edit" || event.type === "message_edited" || event.type === "edit_message") {
+      try { await watchpack.handleEdit(api, event, botId); }
+      catch (e) { console.error("Edit detect mein masla:", e.message || e); }
+      return;
+    }
     // welcome / leave events
     if (event.type === "event" && event.logMessageType) {
+      if (!["log:subscribe", "log:unsubscribe"].includes(event.logMessageType)) {
+        try { if (await watchpack.handleLogAlert(api, event, botId)) return; }
+        catch (e) { console.error("Group alert mein masla:", e.message || e); }
+      }
       if (thread(event.threadID).botOn === false) return; // OFF group mein welcome/leave bhi nahi
       try {
         if (event.logMessageType === "log:subscribe") {
@@ -2410,7 +2450,14 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
       } catch (e) { console.error("Welcome/leave mein masla:", e.message || e); }
       return;
     }
-    if ((event.type !== "message" && event.type !== "message_reply") || !event.body) return;
+    if (event.type !== "message" && event.type !== "message_reply") return;
+    watchpack.cacheMessage(event);
+    if (!event.body) {
+      try { await watchpack.handleVoice(api, event, botId,
+        { fight: fightThreads.has(String(event.threadID)) }); }
+      catch (e) { console.error("Voice gali mein masla:", e.message || e); }
+      return;
+    }
     // Duplicate event guard: wohi message dobara aaye to reply dobara nahi
     // jayega. Yehi 1 message ki jagah 3 messages wala bug tha.
     const nowMs = Date.now();
@@ -2428,6 +2475,8 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
     const earlyName = (earlyParts[0] || "").toLowerCase();
     if (thread(threadId).botOn === false && !(isOwner(senderId) && earlyName === "on")) return;
     stats.messages++;
+    try { await watchpack.noteWarMessage(api, event, body,
+      triggerWords.some((w) => (" " + body.toLowerCase() + " ").includes(w)) || langpel.isAbuseText(body)); } catch {}
     const tGate = threadDefaultsExtra(thread(threadId));
     if (tGate.autoseen && api.markAsRead) { try { api.markAsRead(threadId, () => {}); } catch {} }
     if (!isOwner(senderId) && tGate.suspended[senderId] && Date.now() < tGate.suspended[senderId]) return;
@@ -2446,7 +2495,11 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
     save();
 
     const send = (msg) => sendLines(api, threadId, msg);
-    const senderName = (event.senderName || "bhai").split(" ")[0];
+    let senderName = watchpack.firstName(event.senderName);
+    if (senderName === "Member") {
+      const names = await getUserNames(api, [senderId]);
+      senderName = watchpack.firstName(names[senderId]);
+    }
     advanced.record(threadId, senderName, body);
     advanced.tick({ api, threadId, senderId, send });
     const slowWait = advanced.checkSlowmode(threadId, senderId, isAdmin(senderId));
@@ -2560,4 +2613,4 @@ if (require.main === module) login({ appState: loadAppState() }, { listenEvents:
   });
 });
 
-module.exports = { commands, db, user, thread, helpText, detectGender, pelText, VERSION, handleWelcome, handleLeave, sendShadi, sendDivorce, sendBabyCard, sendTitleCard, sendRomanticAnime, animeGifUrl, fightThreads, spamTrack, spamMuted, makeRelationshipCard, makeSingleCard, makeFuckCard, relationshipPercent, quizQuestions, dailyQuizState, safeCalc, threadDefaultsExtra, sendLines, sendSentences, sendPelLines, bi, si, stripPunctuation, styleMessage, heavy, games, advanced, funpack, bakchodi, pelMale, pelFemale, pelCombinations, pelMessage, pelGenerate, sendBufferAttachment, langpel, pelTextLang, pelLangFromArg };
+module.exports = { commands, db, user, thread, helpText, detectGender, pelText, VERSION, handleWelcome, handleLeave, sendShadi, sendDivorce, sendBabyCard, sendTitleCard, sendRomanticAnime, animeGifUrl, fightThreads, spamTrack, spamMuted, makeRelationshipCard, makeSingleCard, makeFuckCard, relationshipPercent, quizQuestions, dailyQuizState, safeCalc, threadDefaultsExtra, sendLines, sendSentences, sendPelLines, bi, si, stripPunctuation, styleMessage, heavy, games, advanced, funpack, bakchodi, pelMale, pelFemale, pelCombinations, pelMessage, pelGenerate, sendBufferAttachment, langpel, pelTextLang, pelLangFromArg, watchpack };

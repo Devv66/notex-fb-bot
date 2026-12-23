@@ -4,7 +4,13 @@ A feature-rich Facebook Messenger group bot built with Node.js. It runs on your 
 
 ## Features
 
-- 380+ commands with the `-` prefix
+- 390+ commands with the `-` prefix (v4.0.0)
+- Anti-delete: when someone deletes a message the bot names them and shows what it said (`-antidelete on/off`, last one with `-deleted`), plus edit detection
+- Voice replies: abusive voice notes get a Hindi voice reply (`-voicegali on/off`), `-voiceroast @user` roasts by voice
+- Screenshot roast (`-ssroast`), photo meme (`-photomeme`), name poster (`-poster @user`)
+- Group war mode (`-groupwar`, `-groupwar score`, `-groupwar stop`) with points for messages, photos and voice notes
+- DP change watch (`-dpwatch on`), nickname and group photo change alerts (`-groupalert on/off`)
+- Mentions use the person's name only
 - Group tools: welcome, rules, anti-link, anti-spam, lock, nickname, tag all
 - AI chat with memory, image generation, voice replies, translation
 - Media: song, video, reels, pictures, stickers and anime GIFs sent as direct attachments
