@@ -1,0 +1,5 @@
+node_modules/
+account.txt
+data.json
+*.log
+.env
